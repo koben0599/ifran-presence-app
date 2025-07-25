@@ -8,92 +8,35 @@
             <span>IFRAN</span>
         </a>
 
-        <!-- Menu de navigation avec animations -->
+        <!-- Menu de navigation contextuel (seulement ce qui n'est pas dans la sidebar) -->
         <div class="hidden md:flex items-center space-x-6">
             @php $user = Auth::user(); @endphp
-
             @if($user)
                 {{-- ADMIN --}}
                 @if(method_exists($user, 'isAdmin') && $user->isAdmin())
-                    <a href="{{ route('emplois.index') }}" class="text-white hover:text-blue-200 transition-all duration-300 transform hover:scale-105 flex items-center space-x-1">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                        </svg>
-                        <span>Emplois du temps</span>
-                    </a>
-                    <a href="{{ route('admin.exports.index') }}" class="text-white hover:text-blue-200 transition-all duration-300 transform hover:scale-105 flex items-center space-x-1">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                        </svg>
-                        <span>Exports</span>
-                    </a>
-                    <a href="{{ route('statistiques.index') }}" class="text-white hover:text-blue-200 transition-all duration-300 transform hover:scale-105 flex items-center space-x-1">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                        </svg>
-                        <span>Statistiques</span>
-                    </a>
+                    {{-- Rien à ajouter, tout est dans la sidebar --}}
                 @endif
 
                 {{-- ENSEIGNANT --}}
                 @if(method_exists($user, 'isEnseignant') && $user->isEnseignant())
-                    <a href="{{ route('seances.index') }}" class="text-white hover:text-blue-200 transition-all duration-300 transform hover:scale-105 flex items-center space-x-1">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
-                        </svg>
-                        <span>Mes séances</span>
-                    </a>
-                    <a href="{{ route('statistiques.index') }}" class="text-white hover:text-blue-200 transition-all duration-300 transform hover:scale-105 flex items-center space-x-1">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                        </svg>
-                        <span>Statistiques</span>
-                    </a>
+                    {{-- Rien à ajouter, tout est dans la sidebar --}}
                 @endif
 
                 {{-- COORDINATEUR --}}
                 @if(method_exists($user, 'isCoordinateur') && $user->isCoordinateur())
-                    <a href="{{ route('emplois.index') }}" class="text-white hover:text-blue-200 transition-all duration-300 transform hover:scale-105 flex items-center space-x-1">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                        </svg>
-                        <span>Emploi du temps</span>
-                    </a>
-                    <a href="{{ route('coordinateur.absences') }}" class="text-white hover:text-blue-200 transition-all duration-300 transform hover:scale-105 flex items-center space-x-1">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                        </svg>
-                        <span>Absences</span>
-                    </a>
-                    <a href="{{ route('statistiques.index') }}" class="text-white hover:text-blue-200 transition-all duration-300 transform hover:scale-105 flex items-center space-x-1">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                        </svg>
-                        <span>Statistiques</span>
-                    </a>
+                    {{-- Rien à ajouter, tout est dans la sidebar --}}
                 @endif
 
                 {{-- ETUDIANT --}}
                 @if(method_exists($user, 'isEtudiant') && $user->isEtudiant())
-                    <a href="{{ route('etudiant.absences') }}" class="text-white hover:text-blue-200 transition-all duration-300 transform hover:scale-105 flex items-center space-x-1">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                        </svg>
-                        <span>Mes absences</span>
-                    </a>
-                    <a href="{{ route('etudiant.statistiques') }}" class="text-white hover:text-blue-200 transition-all duration-300 transform hover:scale-105 flex items-center space-x-1">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                        </svg>
-                        <span>Statistiques</span>
-                    </a>
+                    {{-- Rien à ajouter, tout est dans la sidebar --}}
                 @endif
             @endif
         </div>
 
-        <!-- Profil utilisateur avec photo/initiales et indicateur de connexion -->
+        <!-- Profil utilisateur, notifications, etc. -->
+        <div class="flex items-center space-x-4">
         @if($user)
-            <div class="flex items-center space-x-4">
                 <!-- Bouton Notifications -->
                 <button id="notification-btn" class="relative p-2 text-white hover:text-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg transition-all duration-300 transform hover:scale-105">
                     <i class="fas fa-bell text-lg"></i>
@@ -111,14 +54,10 @@
 
                 <!-- Photo/Initiales utilisateur -->
                 <div class="relative group">
-                    <div class="w-10 h-10 rounded-full bg-gradient-to-r from-blue-400 to-purple-500 flex items-center justify-center text-white font-bold text-lg shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-110 cursor-pointer">
-                        @if($user->photo)
-                            <img src="{{ asset('storage/' . $user->photo) }}" alt="Photo profil" class="w-full h-full rounded-full object-cover">
-                        @else
-                            {{ substr($user->prenom ?? $user->name, 0, 1) }}{{ substr($user->lastname ?? '', 0, 1) }}
-                        @endif
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-r from-blue-400 to-purple-500 flex items-center justify-center text-white font-bold text-lg shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-110 cursor-pointer overflow-hidden">
+                        <img src="{{ $user->profile_photo_url }}" alt="Photo profil" class="w-full h-full rounded-full object-cover" onerror="this.style.display='none';this.parentNode.innerHTML='{{ $user->initials }}';">
                     </div>
-                    
+
                     <!-- Dropdown menu -->
                     <div class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 transform scale-95 group-hover:scale-100">
                         <div class="px-4 py-2 border-b">
@@ -138,7 +77,7 @@
             </form>
         </div>
                 </div>
+            @endif
             </div>
-        @endif
     </div>
 </nav>

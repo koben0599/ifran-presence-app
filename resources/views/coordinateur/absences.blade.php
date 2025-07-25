@@ -41,17 +41,19 @@
     </div>
 @endif
 
+
+
 <!-- Statistiques des absences -->
 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6 mb-6 sm:mb-8">
     <div class="hover-card bg-white rounded-xl shadow-lg p-3 sm:p-6 border-l-4 border-red-500 transition-all duration-300">
         <div class="flex items-center justify-between">
             <div>
-                <p class="text-xs sm:text-sm font-medium text-gray-600">Total absences</p>
-                <p class="text-lg sm:text-2xl font-bold text-gray-900">{{ $absences->count() }}</p>
+                <p class="text-xs sm:text-sm font-medium text-gray-600">Étudiants absents</p>
+                <p class="text-lg sm:text-2xl font-bold text-gray-900">{{ $absences->unique('etudiant_id')->count() }}</p>
             </div>
             <div class="w-8 h-8 sm:w-12 sm:h-12 bg-red-100 rounded-lg flex items-center justify-center">
                 <svg class="w-4 h-4 sm:w-6 sm:h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
                 </svg>
             </div>
         </div>
@@ -103,120 +105,99 @@
 <!-- Filtres et recherche -->
 <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6 mb-6 sm:mb-8">
     <div class="flex flex-col space-y-4 sm:space-y-0 sm:flex-row sm:items-center sm:justify-between">
-        <h2 class="text-lg sm:text-xl font-bold text-gray-800">Liste des absences</h2>
+        <h2 class="text-lg sm:text-xl font-bold text-gray-800">Liste des étudiants absents</h2>
         <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4">
-            <select class="border border-gray-300 rounded-lg px-3 sm:px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            <select id="statusFilter" onchange="filterAbsences()" class="border border-gray-300 rounded-lg px-3 sm:px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                 <option value="">Tous les statuts</option>
                 <option value="non_justifie">Non justifiées</option>
                 <option value="justifie">Justifiées</option>
             </select>
-            <input type="text" placeholder="Rechercher un étudiant..." class="border border-gray-300 rounded-lg px-3 sm:px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            <input type="text" id="searchInput" onkeyup="filterAbsences()" placeholder="Rechercher un étudiant..." class="border border-gray-300 rounded-lg px-3 sm:px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
         </div>
     </div>
 </div>
 
-<!-- Liste des absences -->
-<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-    @if($absences->count() > 0)
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
-                    <tr>
-                        <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Étudiant</th>
-                        <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell">Module</th>
-                        <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">Date</th>
-                        <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
-                        <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                    </tr>
-                </thead>
-                <tbody class="bg-white divide-y divide-gray-200">
-                    @foreach($absences as $absence)
-                    <tr class="hover:bg-gray-50 transition-colors">
-                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap">
-                            <div class="flex items-center">
-                                <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-r from-blue-400 to-purple-500 flex items-center justify-center text-white font-bold text-xs sm:text-sm mr-2 sm:mr-3">
-                                    @if($absence->etudiant->photo)
-                                        <img src="{{ asset('storage/' . $absence->etudiant->photo) }}" alt="Photo" class="w-full h-full rounded-full object-cover">
-                                    @else
-                                        {{ $absence->etudiant->initials }}
-                                    @endif
-                                </div>
-                                <div class="min-w-0 flex-1">
-                                    <div class="text-xs sm:text-sm font-medium text-gray-900 truncate">{{ $absence->etudiant->display_name }}</div>
-                                    <div class="text-xs sm:text-sm text-gray-500 truncate hidden sm:block">{{ $absence->etudiant->email }}</div>
-                                    <div class="text-xs text-gray-500 sm:hidden">{{ $absence->seance->module->nom ?? 'N/A' }}</div>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap hidden sm:table-cell">
-                            <div class="text-xs sm:text-sm text-gray-900">{{ $absence->seance->module->nom ?? 'N/A' }}</div>
-                            <div class="text-xs sm:text-sm text-gray-500">{{ $absence->seance->emploiDuTemps->type ?? 'N/A' }}</div>
-                        </td>
-                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap hidden md:table-cell">
-                            <div class="text-xs sm:text-sm text-gray-900">{{ $absence->seance->date ? \Carbon\Carbon::parse($absence->seance->date)->format('d/m/Y') : 'N/A' }}</div>
-                            <div class="text-xs sm:text-sm text-gray-500">{{ $absence->seance->heure_debut ?? 'N/A' }} - {{ $absence->seance->heure_fin ?? 'N/A' }}</div>
-                        </td>
-                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap">
-                            @if($absence->justifie)
-                                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
-                                    <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                    </svg>
-                                    <span class="hidden sm:inline">Justifiée</span>
-                                    <span class="sm:hidden">✓</span>
-                                </span>
-                            @else
-                                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">
-                                    <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
-                                    </svg>
-                                    <span class="hidden sm:inline">Non justifiée</span>
-                                    <span class="sm:hidden">✗</span>
-                                </span>
-                            @endif
-                        </td>
-                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm font-medium">
-                            <div class="flex flex-col sm:flex-row space-y-1 sm:space-y-0 sm:space-x-2">
-                                @if(!$absence->justifie)
-                                    <button onclick="openJustificationModal({{ $absence->id }})" class="text-blue-600 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-2 sm:px-3 py-1 rounded-lg transition-colors text-xs sm:text-sm">
-                                        <svg class="w-3 h-3 sm:w-4 sm:h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                                        </svg>
-                                        <span class="hidden sm:inline">Justifier</span>
-                                        <span class="sm:hidden">Justifier</span>
-                                    </button>
-                                @else
-                                    <span class="text-green-600 bg-green-50 px-2 sm:px-3 py-1 rounded-lg text-xs sm:text-sm">
-                                        <svg class="w-3 h-3 sm:w-4 sm:h-4 inline mr-1" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                        </svg>
-                                        <span class="hidden sm:inline">Justifiée</span>
-                                        <span class="sm:hidden">✓</span>
-                                    </span>
-                                @endif
-                                <button class="text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 px-2 sm:px-3 py-1 rounded-lg transition-colors text-xs sm:text-sm">
-                                    <svg class="w-3 h-3 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                    </svg>
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    @else
-        <div class="text-center py-8 sm:py-12">
-            <svg class="mx-auto h-8 w-8 sm:h-12 sm:w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-            </svg>
-            <h3 class="mt-2 text-sm font-medium text-gray-900">Aucune absence</h3>
-            <p class="mt-1 text-xs sm:text-sm text-gray-500">Tous les étudiants sont présents !</p>
-        </div>
-    @endif
+@php
+    $types = ['all' => 'Tous', 'elearning' => 'E-learning', 'workshop' => 'Workshop'];
+    $selectedType = request('type', 'all');
+@endphp
+
+<div class="mb-6 flex flex-wrap gap-2 items-center">
+    <form method="GET" action="" class="flex items-center gap-2">
+        <label for="type" class="text-sm font-medium text-gray-700">Type de séance :</label>
+        <select name="type" id="type" class="border rounded px-2 py-1" onchange="this.form.submit()">
+            @foreach($types as $key => $label)
+                <option value="{{ $key }}" @if($selectedType == $key) selected @endif>{{ $label }}</option>
+            @endforeach
+        </select>
+    </form>
 </div>
+
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+                <tr>
+            <th class="px-4 py-2">Étudiant</th>
+            <th class="px-4 py-2">Séance</th>
+            <th class="px-4 py-2">Type</th>
+            <th class="px-4 py-2">Statut</th>
+            <th class="px-4 py-2">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+        @foreach($absences as $absence)
+            @php
+                $type = $absence->seance->type ?? '';
+                if($selectedType !== 'all' && $type !== $selectedType) continue;
+                $justification = $absence->justification;
+            @endphp
+            <tr class="hover:bg-blue-50 transition-all duration-200">
+                <td class="px-4 py-2 font-semibold text-gray-800">{{ $absence->etudiant->prenom }} {{ $absence->etudiant->nom }}</td>
+                <td class="px-4 py-2">{{ $absence->seance->module->nom ?? '' }}<br><span class="text-xs text-gray-500">{{ $absence->seance->date_debut ?? '' }}</span></td>
+                <td class="px-4 py-2">
+                    @if($type === 'elearning')
+                        <span class="inline-flex items-center px-2 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-semibold animate-pulse">
+                            <svg class="w-4 h-4 mr-1 text-blue-500 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 1.343-3 3s1.343 3 3 3 3-1.343 3-3-1.343-3-3-3zm0 0V4m0 16v-4"/></svg>
+                            E-learning
+                        </span>
+                    @elseif($type === 'workshop')
+                        <span class="inline-flex items-center px-2 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-semibold animate-pulse">
+                            <svg class="w-4 h-4 mr-1 text-orange-500 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 21l3-1.5L15 21l-.75-4M12 3v8"/></svg>
+                            Workshop
+                        </span>
+                    @else
+                        <span class="inline-flex items-center px-2 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold animate-fade-in-up">
+                            <svg class="w-4 h-4 mr-1 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            Présentiel
+                        </span>
+                    @endif
+                </td>
+                <td class="px-4 py-2">
+                    @if($absence->justifie && $justification)
+                        <span class="inline-flex items-center px-2 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold animate-fade-in-up">
+                            <svg class="w-4 h-4 mr-1 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                            Justifiée
+                        </span>
+                    @else
+                        <span class="inline-flex items-center px-2 py-1 rounded-full bg-red-100 text-red-700 text-xs font-semibold animate-fade-in-up">
+                            <svg class="w-4 h-4 mr-1 text-red-500 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            Non justifiée
+                        </span>
+                    @endif
+                </td>
+                <td class="px-4 py-2">
+                    @if($absence->justifie && $justification)
+                        <div class="mb-1 text-xs text-gray-700"><span class="font-semibold">Motif :</span> {{ $justification->raison }}</div>
+                        @if($justification->piece_jointe)
+                            <a href="{{ asset('storage/' . $justification->piece_jointe) }}" target="_blank" class="inline-block text-blue-600 hover:underline text-xs">Voir la pièce jointe</a>
+                        @endif
+                    @elseif(!$absence->justifie && in_array($type, ['elearning', 'workshop']))
+                        <button type="button" onclick="openJustificationModal({{ $absence->id }})" class="text-blue-600 hover:underline text-xs">Justifier</button>
+                    @endif
+                </td>
+            </tr>
+        @endforeach
+            </tbody>
+        </table>
 
 <!-- Modal de justification -->
 <div id="justificationModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">
@@ -230,20 +211,20 @@
                     </svg>
                 </button>
             </div>
-            
+
             <form id="justificationForm" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="mb-4">
                     <label for="motif" class="block text-xs sm:text-sm font-medium text-gray-700 mb-2">Motif de l'absence</label>
                     <textarea id="motif" name="motif" rows="3" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Décrivez le motif de l'absence..." required></textarea>
                 </div>
-                
+
                 <div class="mb-4">
                     <label for="piece_jointe" class="block text-xs sm:text-sm font-medium text-gray-700 mb-2">Pièce jointe (optionnel)</label>
                     <input type="file" id="piece_jointe" name="piece_jointe" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
                     <p class="text-xs text-gray-500 mt-1">Formats acceptés: PDF, DOC, DOCX, JPG, PNG (max 2MB)</p>
                 </div>
-                
+
                 <div class="flex flex-col sm:flex-row justify-end space-y-2 sm:space-y-0 sm:space-x-3">
                     <button type="button" onclick="closeJustificationModal()" class="px-3 sm:px-4 py-2 text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors text-sm">
                         Annuler
@@ -257,14 +238,32 @@
     </div>
 </div>
 
+<!-- Modal de visualisation de justification -->
+<div id="justificationViewModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">
+    <div class="relative top-10 sm:top-20 mx-auto p-4 sm:p-5 border w-11/12 sm:w-96 shadow-lg rounded-md bg-white">
+        <div class="mt-3">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base sm:text-lg font-medium text-gray-900">Justification de l'absence</h3>
+                <button onclick="closeJustificationViewModal()" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div id="justificationViewContent" class="text-gray-700 text-sm">
+                <!-- Contenu dynamique -->
+            </div>
+        </div>
+    </div>
+</div>
 <script>
 function openJustificationModal(absenceId) {
     const modal = document.getElementById('justificationModal');
     const form = document.getElementById('justificationForm');
-    
+
     // Mettre à jour l'action du formulaire
     form.action = `/coordinateur/absences/${absenceId}/justifier`;
-    
+
     // Afficher le modal
     modal.classList.remove('hidden');
 }
@@ -272,7 +271,7 @@ function openJustificationModal(absenceId) {
 function closeJustificationModal() {
     const modal = document.getElementById('justificationModal');
     modal.classList.add('hidden');
-    
+
     // Réinitialiser le formulaire
     document.getElementById('justificationForm').reset();
 }
@@ -290,5 +289,38 @@ document.addEventListener('keydown', function(event) {
         closeJustificationModal();
     }
 });
+
+function filterAbsences() {
+    const statusFilter = document.getElementById('statusFilter').value;
+    const searchFilter = document.getElementById('searchInput').value.toLowerCase();
+    const rows = document.getElementsByClassName('absence-row');
+
+    Array.from(rows).forEach(row => {
+        const status = row.dataset.justifie;
+        const student = row.dataset.student;
+        const statusMatch = !statusFilter || status === statusFilter;
+        const searchMatch = !searchFilter || student.includes(searchFilter);
+
+        row.style.display = statusMatch && searchMatch ? '' : 'none';
+    });
+}
+
+function openJustificationViewModal(justificationId) {
+    // Appel AJAX pour récupérer le motif et la pièce jointe
+    fetch('/api/justification/' + justificationId)
+        .then(response => response.json())
+        .then(data => {
+            let html = '<div class="mb-2"><span class="font-semibold">Motif :</span> ' + data.motif + '</div>';
+            if(data.piece_jointe) {
+                html += '<div><a href="' + data.piece_jointe + '" target="_blank" class="text-blue-600 hover:underline">Voir la pièce jointe</a></div>';
+            }
+            document.getElementById('justificationViewContent').innerHTML = html;
+            document.getElementById('justificationViewModal').classList.remove('hidden');
+        });
+}
+function closeJustificationViewModal() {
+    document.getElementById('justificationViewModal').classList.add('hidden');
+    document.getElementById('justificationViewContent').innerHTML = '';
+}
 </script>
-@endsection 
+@endsection

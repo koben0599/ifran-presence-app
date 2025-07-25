@@ -20,7 +20,31 @@ class SeancePolicy
     public function update(User $user, Seance $seance)
     {
         return $user->role === 'admin' || 
-               ($user->role === 'enseignant' && $user->id === $seance->enseignant_id);
+               ($user->role === 'enseignant' && $user->id === $seance->enseignant_id) ||
+               $user->role === 'coordinateur';
+    }
+
+    public function create(User $user)
+    {
+        return $user->role === 'admin' || $user->role === 'coordinateur';
+    }
+
+    public function delete(User $user, Seance $seance)
+    {
+        return $user->role === 'admin' ||
+               ($user->role === 'coordinateur' && $user->id === $seance->classe->coordinateur_id);
+    }
+
+    public function annuler(User $user, Seance $seance)
+    {
+        return $user->role === 'admin' ||
+               ($user->role === 'coordinateur' && $user->id === $seance->classe->coordinateur_id);
+    }
+
+    public function reporter(User $user, Seance $seance)
+    {
+        return $user->role === 'admin' ||
+               ($user->role === 'coordinateur' && $user->id === $seance->classe->coordinateur_id);
     }
 
     public function saisirPresence(User $user, Seance $seance)

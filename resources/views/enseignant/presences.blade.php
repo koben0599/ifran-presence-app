@@ -39,23 +39,24 @@
 
     <!-- Filtres simples -->
     <div class="bg-white rounded-lg shadow-sm border p-4 mb-6">
-        <div class="flex flex-wrap items-center gap-4">
+        <form method="GET" class="flex flex-wrap items-center gap-4">
             <div class="flex-1 min-w-64">
-                <input type="text" placeholder="Rechercher par module..." class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                <input type="text" name="module" value="{{ request('module', $module ?? '') }}" placeholder="Rechercher par module..." class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
             </div>
-            <select class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            <select name="classe" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                 <option value="">Toutes les classes</option>
-                @foreach($seances->pluck('classe.nom')->unique() as $classe)
-                    <option value="{{ $classe }}">{{ $classe }}</option>
+                @foreach($classes as $c)
+                    <option value="{{ $c }}" {{ request('classe', $classe ?? '') == $c ? 'selected' : '' }}>{{ $c }}</option>
                 @endforeach
             </select>
-            <button class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+            <input type="date" name="date" value="{{ request('date', $date ?? '') }}" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
                 <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                 </svg>
                 Filtrer
             </button>
-        </div>
+        </form>
     </div>
 
     <!-- Grille des séances à saisir -->
@@ -197,6 +198,10 @@
             </div>
         </div>
     </div>
+</div>
+
+<div class="mt-8">
+    {{ $seances->links() }}
 </div>
 
 <style>

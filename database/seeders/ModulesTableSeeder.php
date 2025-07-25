@@ -26,7 +26,10 @@ class ModulesTableSeeder extends Seeder
         ];
 
         foreach ($modules as $module) {
-            Module::create($module);
+            Module::updateOrCreate(
+                ['code' => $module['code']],
+                $module
+            );
         }
 
         $this->command->info('Modules créés avec succès !');

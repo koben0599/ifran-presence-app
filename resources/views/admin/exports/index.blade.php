@@ -5,7 +5,7 @@
     <h1 class="text-2xl font-bold mb-6">Export des données de présence</h1>
     
     <div class="bg-white rounded-lg shadow p-6">
-        <form action="{{ route('admin.exports.export') }}" method="POST">
+        <form action="{{ route('admin.classes.exportEtudiants', ['classe' => 1]) }}" method="GET">
             @csrf
             
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">

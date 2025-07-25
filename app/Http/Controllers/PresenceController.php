@@ -44,9 +44,9 @@ class PresenceController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request, $seanceId)
+    public function store(Request $request, Seance $seance)
     {
-        $seance = Seance::findOrFail($seanceId);
+        $this->authorize('update', $seance);
         
         // Vérifier que l'utilisateur a le droit de saisir les présences
         $user = auth()->user();
@@ -108,6 +108,7 @@ class PresenceController extends Controller
     public function saisie($seanceId)
     {
         $seance = Seance::with(['module', 'classe'])->findOrFail($seanceId);
+        $this->authorize('view', $seance);
         
         // Vérifier que l'utilisateur a le droit de saisir les présences
         $user = auth()->user();

@@ -16,8 +16,19 @@
                     </svg>
                     Emploi du temps
                 </a>
+                <form method="GET" action="" class="inline">
+                    <label for="semaine" class="mr-2 text-sm font-medium text-gray-700">Semaine :</label>
+                    <select name="semaine" id="semaine" class="border rounded px-2 py-1" onchange="this.form.submit()">
+                        @foreach($semainesPubliees as $s)
+                            <option value="{{ $s['lundi'] }}" @if($lundi->format('Y-m-d') == $s['lundi']) selected @endif>
+                                Du {{ \Carbon\Carbon::parse($s['lundi'])->format('d/m/Y') }} au {{ \Carbon\Carbon::parse($s['vendredi'])->format('d/m/Y') }}
+                            </option>
+                        @endforeach
+                    </select>
+                </form>
                 <form method="POST" action="{{ route('enseignant.generer-seances') }}" class="inline">
                     @csrf
+                    <input type="hidden" name="date_semaine" value="{{ $lundi->format('Y-m-d') }}">
                     <button type="submit" class="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
                         <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
@@ -52,114 +63,132 @@
     </div>
     @endif
 
-    <!-- Grille du planning -->
+    <!-- Grille du planning moderne -->
     <div class="grid grid-cols-1 md:grid-cols-5 gap-6">
         @php
             $joursFrancais = [
                 'Monday' => 'Lundi',
-                'Tuesday' => 'Mardi', 
+                'Tuesday' => 'Mardi',
                 'Wednesday' => 'Mercredi',
                 'Thursday' => 'Jeudi',
                 'Friday' => 'Vendredi'
             ];
+            $jourCourant = \Carbon\Carbon::now()->englishDayOfWeek;
         @endphp
 
         @foreach($joursSemaine as $jour)
-        <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+        <div class="bg-white rounded-2xl shadow-lg overflow-hidden relative border border-gray-100 flex flex-col min-h-[320px]">
             <!-- En-tête du jour -->
-            <div class="bg-gradient-to-r from-blue-500 to-blue-600 px-4 py-3 text-white">
-                <h3 class="text-lg font-semibold">{{ $joursFrancais[$jour] }}</h3>
-                <p class="text-blue-100 text-sm">
-                    {{ $lundi->copy()->addDays(array_search($jour, $joursSemaine))->format('d/m/Y') }}
-                </p>
+            <div class="bg-gradient-to-r from-blue-500 to-blue-600 px-4 py-3 text-white flex justify-between items-center">
+                <h3 class="text-lg font-semibold flex items-center gap-2">
+                    <svg class="w-5 h-5 text-blue-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="10" stroke-width="2" />
+                    </svg>
+                    {{ $joursFrancais[$jour] }}
+                </h3>
+                @if($jourCourant == $jour)
+                    <span class="bg-yellow-300 text-yellow-900 px-2 py-1 rounded text-xs font-bold animate-pulse">Aujourd'hui</span>
+                @endif
             </div>
 
-            <!-- Séances du jour -->
-            <div class="p-4">
+            <!-- Créneaux matin et après-midi -->
+            <div class="p-4 flex-1 flex flex-col gap-4">
                 @php
                     $seancesJour = $planningOrganise[$jour] ?? collect();
+                    $seancesJour = $seancesJour->sortBy('date_debut');
+                    // Créneaux fixes
+                    $creneaux = [
+                        'Matin' => ['09:00:00', '12:00:00'],
+                        'Après-midi' => ['14:00:00', '17:00:00'],
+                    ];
                 @endphp
-
-                @if($seancesJour->isNotEmpty())
-                <div class="space-y-3">
-                    @foreach($seancesJour as $seance)
-                    <div class="border border-gray-200 rounded-lg p-3 hover:shadow-md transition-shadow">
-                        <div class="flex items-start justify-between mb-2">
+                @foreach($creneaux as $label => [$heureDebut, $heureFin])
+                <div class="bg-gray-100 rounded-xl p-3 flex flex-col gap-2">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="inline-block px-2 py-1 rounded bg-blue-200 text-blue-900 text-xs font-bold">{{ $label }}</span>
+                        <span class="text-xs text-gray-500">{{ substr($heureDebut,0,5) }} - {{ substr($heureFin,0,5) }}</span>
+                    </div>
+                    @php
+                        $seanceCreneau = $seancesJour->first(function($seance) use ($heureDebut, $heureFin) {
+                            $debut = $seance->date_debut instanceof \Carbon\Carbon ? $seance->date_debut : \Carbon\Carbon::parse($seance->date_debut);
+                            $heure = $debut->format('H:i:s');
+                            return $heure >= $heureDebut && $heure < $heureFin;
+                        });
+                    @endphp
+                    @if($seanceCreneau)
+                        <div class="border border-gray-200 rounded-lg p-3 bg-white hover:bg-blue-50 transition-shadow flex flex-col gap-1">
+                            <div class="flex items-center justify-between mb-1">
                             <div class="flex-1">
-                                <h4 class="text-sm font-semibold text-gray-900">
-                                    {{ $seance->module->nom ?? 'Module non défini' }}
-                                </h4>
-                                <p class="text-xs text-gray-600 mt-1">
-                                    {{ $seance->classe->nom ?? 'Classe non définie' }}
-                                </p>
+                                    <div class="text-sm md:text-base font-bold text-blue-900 flex items-center gap-2" style="word-break: break-word;">
+                                        <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4" />
+                                        </svg>
+                                        {{ $seanceCreneau->module->nom ?? 'Module non défini' }}
+                                    </div>
+                                    <div class="text-xs text-blue-700 font-medium">{{ $seanceCreneau->classe->nom ?? 'Classe non définie' }}</div>
+                                </div>
+                                <div class="ml-2">
+                                    @if($seanceCreneau->type === 'presentiel')
+                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800 block md:inline-block mt-1 mb-1 truncate max-w-[120px] md:max-w-full" style="word-break: break-word;">Présentiel</span>
+                                    @elseif($seanceCreneau->type === 'elearning')
+                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800 block md:inline-block mt-1 mb-1 truncate max-w-[120px] md:max-w-full" style="word-break: break-word;">E-learning</span>
+                                    @else
+                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800 block md:inline-block mt-1 mb-1 truncate max-w-[120px] md:max-w-full" style="word-break: break-word;">Workshop</span>
+                                    @endif
+                                </div>
                             </div>
-                            <div class="ml-2">
-                                @if($seance->type === 'presentiel')
-                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                        Présentiel
+                            <div class="flex items-center text-xs text-gray-500 gap-3 mb-1">
+                                <span class="flex items-center gap-1">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    {{ $seanceCreneau->date_debut->format('H:i') }} - {{ $seanceCreneau->date_fin->format('H:i') }}
                                     </span>
-                                @elseif($seance->type === 'elearning')
-                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
-                                        E-learning
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
-                                        Workshop
+                                @if($seanceCreneau->salle)
+                                <span class="flex items-center gap-1">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                                    </svg>
+                                    {{ $seanceCreneau->salle }}
                                     </span>
                                 @endif
                             </div>
-                        </div>
-
-                        <div class="flex items-center text-xs text-gray-500 mb-2">
-                            <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                            </svg>
-                            {{ $seance->date_debut->format('H:i') }} - {{ $seance->date_fin->format('H:i') }}
-                        </div>
-
-                        @if($seance->salle)
-                        <div class="flex items-center text-xs text-gray-500 mb-3">
-                            <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
-                            </svg>
-                            {{ $seance->salle }}
+                            @if($seanceCreneau->commentaires)
+                            <div class="text-xs text-gray-500 bg-gray-100 p-2 rounded">
+                                <strong>Note :</strong> {{ Str::limit($seanceCreneau->commentaires, 50) }}
                         </div>
                         @endif
-
-                        <!-- Actions -->
-                        <div class="flex space-x-2">
+                            <div class="flex space-x-2 mt-2 flex-wrap">
                             @php
                                 $now = now();
-                                $canSaisir = auth()->user()->isEnseignant() && $seance->type === 'presentiel' && $seance->date_debut <= $now;
+                                    $canSaisir = auth()->user()->isEnseignant() && $seanceCreneau->type === 'presentiel' && $seanceCreneau->date_debut <= $now;
                             @endphp
-
                             @if($canSaisir)
-                                <a href="{{ route('seances.saisie', $seance->id) }}" 
+                                    <a href="{{ route('seances.saisie', $seanceCreneau->id) }}"
                                    class="flex-1 bg-blue-600 text-white text-center py-1 px-2 rounded text-xs hover:bg-blue-700 transition-colors">
                                     Saisir
                                 </a>
-                            @endif
-                            
-                            <a href="{{ route('seances.saisie', $seance->id) }}" 
+                                <a href="{{ route('seances.saisie', $seanceCreneau->id) }}"
                                class="bg-gray-200 text-gray-700 p-1 rounded text-xs hover:bg-gray-300 transition-colors"
                                title="Voir détails">
                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                                 </svg>
                             </a>
+                            @endif
                         </div>
-                    </div>
-                    @endforeach
                 </div>
                 @else
-                <div class="text-center py-8">
-                    <svg class="mx-auto h-8 w-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        <div class="flex-1 flex flex-col justify-center items-center py-4 text-gray-400">
+                            <svg class="mx-auto h-6 w-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
-                    <p class="text-gray-500 text-sm mt-2">Aucune séance</p>
+                            <p class="text-gray-500 text-xs mt-1">Aucune séance</p>
+                        </div>
+                    @endif
                 </div>
-                @endif
+                @endforeach
             </div>
         </div>
         @endforeach
@@ -171,7 +200,7 @@
         $seancesPresentiel = 0;
         $seancesElearning = 0;
         $seancesWorkshop = 0;
-        
+
         foreach($planningOrganise as $seances) {
             $totalSeances += $seances->count();
             $seancesPresentiel += $seances->where('type', 'presentiel')->count();
@@ -254,6 +283,11 @@
     .grid {
         grid-template-columns: 1fr;
     }
+    .inline-flex.items-center.px-2.py-1.rounded-full.text-xs.font-medium {
+        display: inline-block !important;
+        margin-top: 0.25rem;
+        margin-bottom: 0.25rem;
+    }
 }
 </style>
-@endsection 
+@endsection

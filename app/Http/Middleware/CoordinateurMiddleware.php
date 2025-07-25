@@ -15,6 +15,14 @@ class CoordinateurMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        return $next($request);
+        if (auth()->check() && auth()->user()->role === 'coordinateur') {
+            return $next($request);
+        }
+
+        if (auth()->check()) {
+            return redirect('/')->with('error', 'Accès non autorisé');
+        }
+        
+        return redirect()->route('login')->with('error', 'Accès non autorisé');
     }
 }

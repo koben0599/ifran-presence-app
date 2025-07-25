@@ -11,7 +11,7 @@
                     <p class="text-gray-600">Consultez vos statistiques de présence et d'assiduité</p>
                 </div>
                 <div class="flex items-center space-x-4">
-                    <a href="{{ route('etudiant.statistiques-avancees') }}" 
+                    <a href="{{ route('etudiant.statistiques-avancees') }}"
                        class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-200">
                         <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
@@ -21,6 +21,8 @@
                 </div>
             </div>
         </div>
+
+
 
         <!-- Statistiques globales -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -146,7 +148,7 @@
 
         <!-- Actions -->
         <div class="mt-8 flex flex-col sm:flex-row gap-4">
-            <a href="{{ route('etudiant.absences') }}" 
+            <a href="{{ route('etudiant.absences') }}"
                class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-200">
                 <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
@@ -156,4 +158,4 @@
         </div>
     </div>
 </div>
-@endsection 
+@endsection

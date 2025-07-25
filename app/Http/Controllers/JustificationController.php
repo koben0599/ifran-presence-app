@@ -26,6 +26,7 @@ class JustificationController extends Controller
 
     public function store(Request $request, Presence $presence)
     {
+        $this->authorize('create', Justification::class);
         $validated = $request->validate([
             'raison' => 'required|string|max:500',
             'fichier_justificatif' => 'nullable|file|mimes:pdf,jpg,png|max:2048'
@@ -51,6 +52,7 @@ class JustificationController extends Controller
 
     public function show(Justification $justification)
     {
+        $this->authorize('view', $justification);
         return view('coordinateur.justifications.show', compact('justification'));
     }
 }

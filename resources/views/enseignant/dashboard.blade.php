@@ -296,37 +296,185 @@
         </div>
         @endif
     </div>
+
+    <!-- Emploi du temps hebdomadaire -->
+    <div class="bg-white rounded-lg shadow p-6 mb-8">
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <h2 class="text-xl font-semibold">Mon Emploi du Temps - Semaine {{ \Carbon\Carbon::now()->weekOfYear }}</h2>
+                <p class="text-gray-600 text-sm">
+                    Du {{ \Carbon\Carbon::now()->startOfWeek()->format('d/m/Y') }} au {{ \Carbon\Carbon::now()->endOfWeek()->format('d/m/Y') }}
+                </p>
+            </div>
+            <div class="flex items-center space-x-2">
+                <a href="{{ route('enseignant.emploi-du-temps') }}" class="text-blue-600 hover:text-blue-800 text-sm font-medium">
+                    Voir détail complet →
+                </a>
+            </div>
+        </div>
+
+        @php
+            $enseignant = auth()->user();
+            $emploisDuTemps = \App\Models\EmploiDuTemps::with(['module', 'classe'])
+                ->where('enseignant_id', $enseignant->id)
+                ->where('est_publie', true)
+                ->where('est_actif', true)
+                ->where('date_debut_semaine', '<=', \Carbon\Carbon::now()->endOfWeek())
+                ->where('date_fin_semaine', '>=', \Carbon\Carbon::now()->startOfWeek())
+                ->orderByRaw("FIELD(jour_semaine, 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi')")
+                ->orderBy('heure_debut')
+                ->get()
+                ->groupBy('jour_semaine');
+
+            $joursSemaine = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'];
+        @endphp
+
+        @if($emploisDuTemps->isEmpty())
+        <div class="text-center py-8">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+            </svg>
+            <p class="text-gray-500 mt-2">Aucun emploi du temps publié pour cette semaine</p>
+            <p class="text-gray-400 text-sm">Votre emploi du temps sera visible ici une fois publié par l'administration</p>
+        </div>
+        @else
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+            @foreach($joursSemaine as $jour)
+            <div class="border border-gray-200 rounded-lg">
+                <div class="bg-gray-50 px-4 py-3 border-b border-gray-200">
+                    <h3 class="font-semibold text-gray-900 capitalize">{{ $jour }}</h3>
+                    <p class="text-sm text-gray-600">
+                        {{ \Carbon\Carbon::now()->startOfWeek()->addDays(array_search($jour, $joursSemaine))->format('d/m') }}
+                    </p>
+                </div>
+                <div class="p-4 space-y-3">
+                    @if(isset($emploisDuTemps[$jour]))
+                        @foreach($emploisDuTemps[$jour] as $emploi)
+                        <div class="bg-white border border-gray-200 rounded-lg p-3 hover:shadow-md transition-shadow">
+                            <div class="flex items-start justify-between mb-2">
+                                <div class="flex-1">
+                                    <h4 class="font-medium text-gray-900 text-sm">{{ $emploi->module->nom }}</h4>
+                                    <p class="text-xs text-gray-600">{{ $emploi->classe->nom }}</p>
+                                </div>
+                                <div class="ml-2">
+                                    @if($emploi->type === 'presentiel')
+                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                            Présentiel
+                                        </span>
+                                    @elseif($emploi->type === 'elearning')
+                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                            E-learning
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                            Workshop
+                                        </span>
+                                    @endif
+                                </div>
+                            </div>
+                            
+                            <div class="space-y-1">
+                                <div class="flex items-center text-xs text-gray-600">
+                                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                    {{ $emploi->heure_debut }} - {{ $emploi->heure_fin }}
+                                </div>
+                                <div class="flex items-center text-xs text-gray-600">
+                                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
+                                    </svg>
+                                    {{ $emploi->salle }}
+                                </div>
+                                @if($emploi->commentaires)
+                                <div class="text-xs text-gray-500 bg-gray-50 p-2 rounded">
+                                    <strong>Note :</strong> {{ Str::limit($emploi->commentaires, 50) }}
+                                </div>
+                                @endif
+                            </div>
+
+                            @php
+                                $dateCours = \Carbon\Carbon::now()->startOfWeek()->addDays(array_search($jour, $joursSemaine));
+                                $heureDebut = \Carbon\Carbon::parse($emploi->heure_debut);
+                                $heureFin = \Carbon\Carbon::parse($emploi->heure_fin);
+                                $maintenant = \Carbon\Carbon::now();
+                                
+                                $peutSaisir = $dateCours->isToday() && 
+                                             $maintenant->between($heureDebut->subMinutes(15), $heureFin->addMinutes(15)) &&
+                                             $emploi->type === 'presentiel';
+                            @endphp
+
+                            @if($peutSaisir)
+                            <div class="mt-3 pt-3 border-t border-gray-100">
+                                <a href="{{ route('seances.saisie', $emploi->id) }}" 
+                                   class="w-full bg-blue-600 text-white text-xs px-3 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center">
+                                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                    Saisir présences
+                                </a>
+                            @elseif($dateCours->isPast())
+                            <div class="mt-3 pt-3 border-t border-gray-100">
+                                <span class="text-xs text-gray-500 flex items-center justify-center">
+                                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                    </svg>
+                                    Terminé
+                                </span>
+                            @else
+                            <div class="mt-3 pt-3 border-t border-gray-100">
+                                <span class="text-xs text-gray-500 flex items-center justify-center">
+                                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                    À venir
+                                </span>
+                            @endif
+                            </div>
+                        </div>
+                        @endforeach
+                    @else
+                        <div class="text-center py-4">
+                            <p class="text-gray-400 text-sm">Aucun cours</p>
+                        </div>
+                    @endif
+                </div>
+            </div>
+            @endforeach
+        </div>
+        @endif
+    </div>
 </div>
 
 @if(!empty($chartClasses) && !empty($chartData))
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const ctx = document.getElementById('presenceChart').getContext('2d');
-    new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: @json($chartClasses),
-            datasets: [{
-                label: 'Taux de présence (%)',
-                data: @json($chartData),
-                borderColor: 'rgb(59, 130, 246)',
-                backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                tension: 0.1
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    max: 100
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('presenceChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: @json($chartClasses),
+                datasets: [{
+                    label: 'Taux de présence (%)',
+                    data: @json($chartData),
+                    borderColor: 'rgb(59, 130, 246)',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100
+                    }
                 }
             }
-        }
+        });
     });
-});
 </script>
 @endif
 @endsection

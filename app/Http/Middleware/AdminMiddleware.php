@@ -19,6 +19,10 @@ class AdminMiddleware
             return $next($request);
         }
     
-        return redirect('/')->with('error', 'Accès non autorisé');
+        if (auth()->check()) {
+            return redirect('/')->with('error', 'Accès non autorisé');
+        }
+        
+        return redirect()->route('login')->with('error', 'Accès non autorisé');
     }
 }

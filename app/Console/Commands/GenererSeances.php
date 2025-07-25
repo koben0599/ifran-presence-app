@@ -32,16 +32,26 @@ class GenererSeances extends Command
         $dateSemaine = $this->option('semaine') ? Carbon::parse($this->option('semaine')) : Carbon::now();
         $force = $this->option('force');
 
-        // Déterminer le lundi de la semaine
+        // Déterminer le lundi et le dimanche de la semaine
         $lundi = $dateSemaine->copy()->startOfWeek(Carbon::MONDAY);
-        $vendredi = $lundi->copy()->endOfWeek(Carbon::FRIDAY);
+        $dimanche = $lundi->copy()->endOfWeek(Carbon::SUNDAY);
+        $vendredi = $lundi->copy()->addDays(4); // Pour affichage
 
         $this->info("Génération des séances pour la semaine du {$lundi->format('d/m/Y')} au {$vendredi->format('d/m/Y')}");
 
-        // Récupérer tous les emplois du temps actifs
+        // Récupérer tous les emplois du temps actifs ET publiés pour la semaine sélectionnée
         $emploisDuTemps = EmploiDuTemps::with(['module', 'enseignant', 'classe'])
             ->where('est_actif', true)
+            ->where('est_publie', true)
+            ->whereDate('date_debut_semaine', $lundi)
+            ->whereDate('date_fin_semaine', $dimanche)
             ->get();
+
+        $this->info("\n--- Debug emplois du temps trouvés ---");
+        foreach ($emploisDuTemps as $emploi) {
+            $this->line("- ID: {$emploi->id} | Classe: {$emploi->classe->nom} | Module: {$emploi->module->nom} | Enseignant: {$emploi->enseignant->nom} | Jour: {$emploi->jour_semaine} | Heure: {$emploi->heure_debut}-{$emploi->heure_fin} | date_debut_semaine: {$emploi->date_debut_semaine} | date_fin_semaine: {$emploi->date_fin_semaine}");
+        }
+        $this->info("--- Fin debug ---\n");
 
         if ($emploisDuTemps->isEmpty()) {
             $this->error('Aucun emploi du temps actif trouvé !');

@@ -27,6 +27,7 @@
                 </div>
             </div>
         @else
+            @include('partials.alertes', ['alertes' => $alertes ?? []])
             <!-- Graphique 1: Présence par séance cette semaine -->
             <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-8">
                 <h2 class="text-xl font-semibold text-gray-900 mb-4">Présence par Séance - Semaine Actuelle</h2>

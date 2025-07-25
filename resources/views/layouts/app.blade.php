@@ -16,29 +16,32 @@
 
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    
+
+    <!-- CSS personnalisé pour le dashboard admin -->
+    <link rel="stylesheet" href="{{ asset('css/admin-dashboard.css') }}">
+
     <!-- Styles personnalisés -->
     <style>
         .hover-card:hover {
             transform: translateY(-2px);
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
         }
-        
+
         .animate-fade-in-up {
             animation: fadeInUp 0.6s ease-out;
         }
-        
+
         .scroll-animate {
             opacity: 0;
             transform: translateY(20px);
             transition: all 0.6s ease-out;
         }
-        
+
         .scroll-animate.animate {
             opacity: 1;
             transform: translateY(0);
         }
-        
+
         @keyframes fadeInUp {
             from {
                 opacity: 0;
@@ -49,13 +52,13 @@
                 transform: translateY(0);
             }
         }
-        
+
         /* Responsive adjustments */
         @media (max-width: 768px) {
             .sidebar-open {
                 transform: translateX(0);
             }
-            
+
             .sidebar-closed {
                 transform: translateX(-100%);
             }
@@ -65,6 +68,10 @@
 <body class="font-sans antialiased">
     <div class="min-h-screen bg-gray-100">
         @include('partials.navigation')
+
+        @auth
+            @include('partials.sidebar')
+        @endauth
 
         <!-- Page Heading -->
         @if (isset($header))
@@ -76,7 +83,7 @@
         @endif
 
         <!-- Page Content -->
-        <main>
+        <main class="@auth md:ml-64 @endauth pt-20 min-h-screen bg-white rounded-tl-3xl shadow-lg px-2 md:px-8 pb-8">
             @yield('content')
         </main>
     </div>
@@ -133,7 +140,7 @@
                 document.addEventListener('click', (e) => {
                     const dropdown = document.getElementById('notifications-dropdown');
                     const btn = document.getElementById('notification-btn');
-                    
+
                     if (dropdown && !dropdown.contains(e.target) && !btn.contains(e.target)) {
                         this.closeDropdown();
                     }
@@ -183,7 +190,7 @@
                 }
 
                 container.innerHTML = this.notifications.map(notification => `
-                    <div class="p-4 hover:bg-gray-50 transition-colors border-b border-gray-100 ${notification.lu ? 'opacity-75' : ''}" 
+                    <div class="p-4 hover:bg-gray-50 transition-colors border-b border-gray-100 ${notification.lu ? 'opacity-75' : ''}"
                          data-id="${notification.id}">
                         <div class="flex items-start space-x-3">
                             <div class="flex-shrink-0">
@@ -215,11 +222,11 @@
                                         Nouveau
                                     </span>
                                 ` : ''}
-                                <button onclick="notificationSystem.markAsRead('${notification.id}')" 
+                                <button onclick="notificationSystem.markAsRead('${notification.id}')"
                                         class="text-gray-400 hover:text-gray-600" title="Marquer comme lu">
                                     <i class="fas fa-check"></i>
                                 </button>
-                                <button onclick="notificationSystem.deleteNotification('${notification.id}')" 
+                                <button onclick="notificationSystem.deleteNotification('${notification.id}')"
                                         class="text-gray-400 hover:text-red-600" title="Supprimer">
                                     <i class="fas fa-trash"></i>
                                 </button>
@@ -238,7 +245,7 @@
                             'Content-Type': 'application/json',
                         }
                     });
-                    
+
                     if (response.ok) {
                         const notification = this.notifications.find(n => n.id === notificationId);
                         if (notification) {
@@ -261,7 +268,7 @@
                             'Content-Type': 'application/json',
                         }
                     });
-                    
+
                     if (response.ok) {
                         this.notifications.forEach(notification => {
                             notification.lu = true;
@@ -279,7 +286,7 @@
                 if (!confirm('Êtes-vous sûr de vouloir supprimer cette notification ?')) {
                     return;
                 }
-                
+
                 try {
                     const response = await fetch(`/notifications/${notificationId}`, {
                         method: 'DELETE',
@@ -288,7 +295,7 @@
                             'Content-Type': 'application/json',
                         }
                     });
-                    
+
                     if (response.ok) {
                         const index = this.notifications.findIndex(n => n.id === notificationId);
                         if (index > -1) {
@@ -415,7 +422,7 @@
                 const date = new Date(dateString);
                 const now = new Date();
                 const diffInMinutes = Math.floor((now - date) / (1000 * 60));
-                
+
                 if (diffInMinutes < 1) {
                     return 'À l\'instant';
                 } else if (diffInMinutes < 60) {

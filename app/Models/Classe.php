@@ -3,33 +3,34 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Classe extends Model
 {
-    protected $fillable = ['nom', 'coordinateur_id'];
+    protected $fillable = ['id', 'nom'];
 
     /**
-     * Relation avec le coordinateur
+     * Relation avec les étudiants inscrits dans la classe
      */
-    public function coordinateur(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'coordinateur_id');
-    }
-
-    /**
-     * Relation avec les étudiants
-     */
-    public function etudiants(): BelongsToMany
+   public function etudiants(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'classe_user')
-                   ->where('role', 'etudiant');
+                    ->where('users.role', 'etudiant');
+    }         
+
+
+    /**
+     * Relation avec les coordinateurs de la classe
+     */
+    public function coordinateurs(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'classe_user')
+                    ->where('role', 'coordinateur');
     }
 
     /**
-     * Relation avec les séances
+     * Relation avec les séances de cours de la classe
      */
     public function seances(): HasMany
     {
@@ -45,11 +46,19 @@ class Classe extends Model
     }
 
     /**
+     * Relation générique avec tous les utilisateurs de la classe
+     */
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'classe_user');
+    }
+
+    /**
      * Obtenir le niveau de la classe (B1, B2, B3)
      */
     public function getNiveauAttribute(): string
     {
-        return substr($this->nom, 0, 2);
+        return substr($this->attributes['nom'] ?? '', 0, 2) ?: 'N/A';
     }
 
     /**
@@ -57,7 +66,7 @@ class Classe extends Model
      */
     public function getSpecialiteAttribute(): string
     {
-        return substr($this->nom, 2);
+        return substr($this->attributes['nom'] ?? '', 2) ?: 'N/A';
     }
 
     /**
@@ -73,12 +82,16 @@ class Classe extends Model
      */
     public function getTauxPresenceAttribute(): float
     {
+        if (!isset($this->attributes['id'])) {
+            return 0;
+        }
+
         $totalPresences = Presence::whereHas('seance', function($query) {
-            $query->where('classe_id', $this->id);
+            $query->where('classe_id', $this->attributes['id']);
         })->count();
 
         $presents = Presence::whereHas('seance', function($query) {
-            $query->where('classe_id', $this->id);
+            $query->where('classe_id', $this->attributes['id']);
         })->where('statut', 'present')->count();
 
         return $totalPresences > 0 ? round(($presents / $totalPresences) * 100, 2) : 0;

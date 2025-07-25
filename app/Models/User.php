@@ -10,11 +10,6 @@ class User extends Authenticatable
 {
     use Notifiable;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
     protected $fillable = [
         'nom',
         'prenom',
@@ -22,24 +17,14 @@ class User extends Authenticatable
         'password',
         'role',
         'photo',
-        'classe'
+        'classe_id',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
@@ -48,7 +33,7 @@ class User extends Authenticatable
         ];
     }
 
-    // Relations selon le rôle
+    // Relations
     public function seancesEnseignant()
     {
         return $this->hasMany(\App\Models\Seance::class, 'enseignant_id');
@@ -69,14 +54,12 @@ class User extends Authenticatable
         return $this->belongsTo(Classe::class);
     }
 
-    // Pour le parent
     public function enfants()
     {
         return $this->belongsToMany(User::class, 'parent_etudiant', 'parent_id', 'etudiant_id')
             ->where('role', 'etudiant');
     }
 
-    // Pour l'étudiant
     public function parents()
     {
         return $this->belongsToMany(User::class, 'parent_etudiant', 'etudiant_id', 'parent_id')
@@ -85,7 +68,7 @@ class User extends Authenticatable
 
     public function classes(): BelongsToMany
     {
-        return $this->belongsToMany(Classe::class, 'classe_user');
+        return $this->belongsToMany(Classe::class, 'classe_user', 'user_id', 'classe_id');
     }
 
     // Méthodes pour vérifier les rôles
@@ -114,64 +97,57 @@ class User extends Authenticatable
         return $this->role === 'parent';
     }
 
-    /**
-     * Obtenir l'URL de la photo de profil ou les initiales
-     */
+    public function hasRole($roles)
+    {
+        if (is_string($roles)) {
+            return $this->role === $roles;
+        }
+
+        if (is_array($roles)) {
+            return in_array($this->role, $roles);
+        }
+
+        return false;
+    }
+
+    // Méthodes pour la photo de profil et les attributs
     public function getProfilePhotoUrlAttribute()
     {
         if ($this->photo && file_exists(storage_path('app/public/' . $this->photo))) {
             return asset('storage/' . $this->photo);
         }
 
-        // Générer des initiales stylisées
         $initials = $this->initials;
-        
-        // Utiliser un service externe pour générer une image d'avatar
         return "https://ui-avatars.com/api/?name=" . urlencode($initials) . "&background=random&color=fff&rounded=true&size=200";
     }
 
-    /**
-     * Obtenir les initiales de l'utilisateur
-     */
     public function getInitialsAttribute()
     {
         $firstInitial = substr($this->prenom ?? $this->name ?? '', 0, 1);
         $lastInitial = substr($this->nom ?? $this->lastname ?? '', 0, 1);
-        
+
         return strtoupper($firstInitial . $lastInitial);
     }
 
-    /**
-     * Obtenir le nom complet de l'utilisateur
-     */
     public function getFullNameAttribute()
     {
         if ($this->prenom && $this->nom) {
             return $this->prenom . ' ' . $this->nom;
         }
-        
+
         return $this->name ?? $this->email;
     }
 
-    /**
-     * Obtenir le nom d'affichage (prénom ou nom complet)
-     */
     public function getDisplayNameAttribute()
     {
         return $this->prenom ?? $this->name ?? $this->email;
     }
 
-    /**
-     * Vérifier si l'utilisateur a une photo de profil
-     */
     public function hasProfilePhoto()
     {
         return $this->photo && file_exists(storage_path('app/public/' . $this->photo));
     }
 
-    /**
-     * Obtenir la couleur de rôle pour l'affichage
-     */
     public function getRoleColorAttribute()
     {
         $colors = [
@@ -185,9 +161,6 @@ class User extends Authenticatable
         return $colors[$this->role] ?? 'bg-gray-100 text-gray-800';
     }
 
-    /**
-     * Obtenir l'icône de rôle
-     */
     public function getRoleIconAttribute()
     {
         $icons = [
@@ -201,5 +174,11 @@ class User extends Authenticatable
         return $icons[$this->role] ?? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>';
     }
 
-    
+    public function tauxPresence()
+    {
+        $total = $this->presencesEtudiant()->count();
+        if ($total === 0) return null;
+        $presents = $this->presencesEtudiant()->whereIn('statut', ['present', 'justifie'])->count();
+        return round(($presents / $total) * 100, 1);
+    }
 }

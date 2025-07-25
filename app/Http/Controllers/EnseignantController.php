@@ -6,82 +6,134 @@ use Illuminate\Http\Request;
 use App\Models\Presence;
 use App\Models\Seance;
 use App\Models\User;
+use App\Models\EmploiDuTemps;
 
 class EnseignantController extends Controller
 {
+    /**
+     * Affiche le tableau de bord de l'enseignant
+     */
     public function dashboard()
     {
         $enseignant = auth()->user();
 
-        // Séances à venir
-        $seances = $enseignant->seancesEnseignant()
-            ->with(['module', 'classe'])
-            ->whereBetween('date_debut', [now(), now()->addDays(14)])
-            ->orderBy('date_debut')
-            ->get();
-
-        // Statistiques de présence
-        $stats = [];
+        // Récupérer toutes les classes où l'enseignant a des séances
         $classes = $enseignant->seancesEnseignant()
             ->with('classe')
             ->get()
-            ->pluck('classe.nom')
-            ->unique();
+            ->pluck('classe')
+            ->unique('id')
+            ->filter();
 
-        foreach ($classes as $classeNom) {
+        $seancesParClasse = [];
+
+        $debutSemaineProchaine = now()->addWeek()->startOfWeek();
+        $finSemaineProchaine = now()->addWeek()->endOfWeek();
+
+        foreach ($classes as $classe) {
+            // Séances de la semaine prochaine
+            $seancesSemaineProchaine = $enseignant->seancesEnseignant()
+                ->where('classe_id', $classe->id)
+                ->whereBetween('date_debut', [$debutSemaineProchaine, $finSemaineProchaine])
+                ->with(['module', 'classe'])
+                ->orderBy('date_debut')
+                ->get();
+
+            // Séances passées (avant aujourd'hui)
+            $seancesPassees = $enseignant->seancesEnseignant()
+                ->where('classe_id', $classe->id)
+                ->where('date_debut', '<', now())
+                ->with(['module', 'classe'])
+                ->orderByDesc('date_debut')
+                ->get();
+
+            $seancesParClasse[$classe->nom] = [
+                'semaine_prochaine' => $seancesSemaineProchaine,
+                'historique' => $seancesPassees,
+            ];
+        }
+
+        // Récupérer toutes les séances de l'enseignant
+        $seances = $enseignant->seancesEnseignant()
+            ->with(['module', 'classe'])
+            ->orderBy('date_debut')
+            ->get();
+
+        // Statistiques de présence par classe
+        $stats = [];
+        foreach ($classes as $classe) {
             $seancesClasse = $enseignant->seancesEnseignant()
-                ->whereHas('classe', function($query) use ($classeNom) {
-                    $query->where('nom', $classeNom);
-                })
+                ->where('classe_id', $classe->id)
                 ->pluck('id');
-                
-            $totalPresences = Presence::whereIn('seance_id', $seancesClasse)->count();
-            $presents = Presence::whereIn('seance_id', $seancesClasse)
+            $totalPresences = \App\Models\Presence::whereIn('seance_id', $seancesClasse)->count();
+            $presents = \App\Models\Presence::whereIn('seance_id', $seancesClasse)
                 ->where('statut', 'present')
                 ->count();
 
-            $stats[$classeNom] = [
+            $stats[$classe->nom] = [
                 'total' => $totalPresences,
                 'present' => $presents,
                 'taux' => $totalPresences > 0 ? round(($presents / $totalPresences) * 100, 2) : 0
             ];
         }
 
-        // Données pour les graphiques
-        $chartClasses = $classes->toArray();
-        $chartData = array_map(function($stat) {
-            return $stat['taux'];
-        }, $stats);
-
-        return view('enseignant.dashboard', compact('seances', 'stats', 'chartClasses', 'chartData'));
+        return view('enseignant.dashboard', compact('seancesParClasse', 'classes', 'seances', 'stats'));
     }
 
-    public function presences()
+    public function presences(Request $request)
     {
         $enseignant = auth()->user();
+        $classe = $request->get('classe');
+        $module = $request->get('module');
+        $date = $request->get('date');
+        $sort = $request->get('sort', 'date_debut');
+        $direction = $request->get('direction', 'desc');
 
-        // Récupérer les séances présentiel récentes et à venir avec pagination
-        $seances = $enseignant->seancesEnseignant()
+        $query = $enseignant->seancesEnseignant()
             ->with(['module', 'classe'])
             ->where('type', 'presentiel')
-            ->whereBetween('date_debut', [now()->subWeeks(4), now()->addWeeks(4)])
-            ->orderBy('date_debut', 'desc')
-            ->paginate(12);
+            ->whereBetween('date_debut', [now()->subWeeks(4), now()->addWeeks(4)]);
 
-        return view('enseignant.presences', compact('seances'));
+        if ($classe) {
+            $query->whereHas('classe', function($q) use ($classe) {
+                $q->where('nom', $classe);
+            });
+        }
+        if ($module) {
+            $query->whereHas('module', function($q) use ($module) {
+                $q->where('nom', 'like', "%$module%")
+                  ->orWhere('code', 'like', "%$module%") ;
+            });
+        }
+        if ($date) {
+            $query->whereDate('date_debut', $date);
+        }
+        $seances = $query->orderBy($sort, $direction)->paginate(12)->appends($request->all());
+        $classes = $enseignant->seancesEnseignant()->with('classe')->get()->pluck('classe.nom')->unique();
+        $modules = $enseignant->seancesEnseignant()->with('module')->get()->pluck('module.nom')->unique();
+        return view('enseignant.presences', compact('seances', 'classes', 'modules', 'classe', 'module', 'date', 'sort', 'direction'));
     }
 
     public function seances()
     {
         $enseignant = auth()->user();
+        $now = now();
 
-        // Récupérer toutes les séances de l'enseignant avec pagination
-        $seances = $enseignant->seancesEnseignant()
+        // Séances à venir (y compris aujourd'hui)
+        $seancesAVenir = $enseignant->seancesEnseignant()
             ->with(['module', 'classe'])
-            ->orderBy('date_debut', 'desc')
-            ->paginate(10);
+            ->where('date_debut', '>=', $now)
+            ->orderBy('date_debut', 'asc')
+            ->get();
 
-        return view('enseignant.seances', compact('seances'));
+        // Séances passées
+        $seancesPassees = $enseignant->seancesEnseignant()
+            ->with(['module', 'classe'])
+            ->where('date_debut', '<', $now)
+            ->orderBy('date_debut', 'desc')
+            ->get();
+
+        return view('enseignant.seances', compact('seancesAVenir', 'seancesPassees'));
     }
 
     public function statistiques()
@@ -96,13 +148,21 @@ class EnseignantController extends Controller
             ->pluck('classe.nom')
             ->unique();
 
+        $alertes = [];
+        foreach ($classes as $classeNom) {
+            $classe = \App\Models\Classe::where('nom', $classeNom)->first();
+            if ($classe) {
+                $alertes = array_merge($alertes, app(\App\Services\AlerteService::class)->getAlertesClasse($classe->id));
+            }
+        }
+
         foreach ($classes as $classeNom) {
             $seancesClasse = $enseignant->seancesEnseignant()
                 ->whereHas('classe', function($query) use ($classeNom) {
                     $query->where('nom', $classeNom);
                 })
                 ->pluck('id');
-                
+
             $totalPresences = Presence::whereIn('seance_id', $seancesClasse)->count();
             $presents = Presence::whereIn('seance_id', $seancesClasse)
                 ->where('statut', 'present')
@@ -134,21 +194,54 @@ class EnseignantController extends Controller
             return 'rgb(239, 68, 68)';
         }, $chartData);
 
-        return view('enseignant.statistiques', compact('stats', 'chartClasses', 'chartData', 'backgroundColors', 'borderColors'));
+        return view('enseignant.statistiques', compact('stats', 'chartClasses', 'chartData', 'backgroundColors', 'borderColors', 'alertes'));
     }
 
     public function saisirPresence(Seance $seance)
     {
-        // Vérifier que l'enseignant connecté est bien l'enseignant de cette séance
-        if (auth()->user()->id !== $seance->enseignant_id) {
-            return redirect()->route('enseignant.dashboard')->with('error', 'Accès non autorisé');
+        $user = auth()->user();
+        $etudiants = collect();
+        $classeDebug = null;
+        $etudiantsPivotDebug = null;
+        $etudiantsFallbackDebug = null;
+        if ($seance->classe) {
+            $classeDebug = $seance->classe;
+            $etudiants = $seance->classe->etudiants;
+            $etudiantsPivotDebug = $etudiants;
+            // Fallback si la table pivot est vide mais le champ classe_id est utilisé
+            if ($etudiants->isEmpty()) {
+                $etudiants = \App\Models\User::where('role', 'etudiant')
+                    ->where('classe_id', $seance->classe->id)
+                    ->get();
+                $etudiantsFallbackDebug = $etudiants;
+            }
         }
-
-        $etudiants = User::where('role', 'etudiant')
-            ->where('classe_id', $seance->classe_id)
-            ->get();
-            
-        return view('enseignant.saisie-presences', compact('seance', 'etudiants'));
+        \Log::info('DEBUG SAISIE PRESENCE', [
+            'seance_id' => $seance->id,
+            'classe' => $classeDebug,
+            'etudiants_pivot' => $etudiantsPivotDebug,
+            'etudiants_fallback' => $etudiantsFallbackDebug,
+            'etudiants_final' => $etudiants,
+        ]);
+        $modifiable = true;
+        $message = null;
+        // Restriction de période de saisie/modification (2 semaines avant et après aujourd'hui)
+        $now = now();
+        $debutPeriode = $now->copy()->subWeeks(2);
+        $finPeriode = $now->copy()->addWeeks(2);
+        if ($seance->date_debut < $debutPeriode || $seance->date_debut > $finPeriode) {
+            $modifiable = false;
+            $message = "La période de saisie/modification des présences pour cette séance est dépassée.";
+        }
+        if (
+            $user->id !== $seance->enseignant_id
+            && !$user->hasRole('admin')
+            && !$user->hasRole('coordinateur')
+        ) {
+            $modifiable = false;
+            $message = "Vous n'êtes pas autorisé à saisir les présences pour ce cours.";
+        }
+        return view('enseignant.saisie-presences', compact('seance', 'etudiants', 'modifiable', 'message'));
     }
 
     public function enregistrerPresence(Request $request, Seance $seance)
@@ -165,6 +258,6 @@ class EnseignantController extends Controller
             );
         }
 
-        return redirect()->route('enseignant.dashboard')->with('success', 'Présences enregistrées avec succès');
+        return redirect()->route('enseignant.seances')->with('success', 'Présences enregistrées avec succès');
     }
 }

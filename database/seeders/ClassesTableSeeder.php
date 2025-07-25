@@ -3,7 +3,10 @@
 namespace Database\Seeders;
 
 use App\Models\Classe;
+use App\Models\User;
+use Illuminate\Support\Str;
 use Illuminate\Database\Seeder;
+use Faker\Factory as Faker;
 
 class ClassesTableSeeder extends Seeder
 {
@@ -12,19 +15,23 @@ class ClassesTableSeeder extends Seeder
      */
     public function run(): void
     {
-        $classes = [
-            'B3DEV',
-            'B2DEV', 
-            'B1DEV',
-            'B3CREA',
-            'B2CREA',
-            'B1CREA',
-        ];
+        $faker = Faker::create('fr_FR');
+        $classes = \App\Models\Classe::all();
 
         foreach ($classes as $classe) {
-            Classe::create(['nom' => $classe]);
+            for ($i = 1; $i <= 10; $i++) { // 10 nouveaux étudiants par classe à chaque exécution
+                $email = $faker->unique()->userName . '+' . uniqid() . '@' . $faker->safeEmailDomain();
+                $etudiant = \App\Models\User::create([
+                    'nom' => $faker->lastName,
+                    'prenom' => $faker->firstName,
+                    'email' => $email,
+                    'password' => bcrypt('password'),
+                    'role' => 'etudiant',
+                    'classe_id' => $classe->id,
+                ]);
+                // Associe l'étudiant à la classe via la table pivot
+                $classe->etudiants()->syncWithoutDetaching([$etudiant->id]);
+            }
         }
-
-        $this->command->info('Classes créées avec succès !');
     }
 } 

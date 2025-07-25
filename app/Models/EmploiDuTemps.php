@@ -21,11 +21,34 @@ class EmploiDuTemps extends Model
         'heure_fin',
         'type',
         'salle',
-        'est_actif'
+        'date_debut_semaine',
+        'date_fin_semaine',
+        'semaine_annee',
+        'est_actif',
+        'statut',
+        'est_publie',
+        'date_publication',
+        'commentaires',
+        'notes_enseignant',
+    ];
+
+    protected $attributes = [
+        'type' => 'presentiel',
+        'jour_semaine' => 'lundi',
+        'heure_debut' => '09:00',
+        'heure_fin' => '12:00'
     ];
 
     protected $casts = [
         'est_actif' => 'boolean',
+        'est_publie' => 'boolean',
+        'notifier_enseignant' => 'boolean',
+        'est_jour_ferie' => 'boolean',
+        'est_malentendu' => 'boolean',
+        'date_debut_semaine' => 'date',
+        'date_fin_semaine' => 'date',
+        'date_publication' => 'datetime',
+        'date_notification' => 'datetime',
     ];
 
     public function module(): BelongsTo
@@ -53,8 +76,8 @@ class EmploiDuTemps extends Model
      */
     public function getDureeAttribute(): float
     {
-        $debut = Carbon::parse($this->heure_debut);
-        $fin = Carbon::parse($this->heure_fin);
+        $debut = Carbon::parse($this->attributes['heure_debut'] ?? '09:00');
+        $fin = Carbon::parse($this->attributes['heure_fin'] ?? '12:00');
         return $debut->diffInMinutes($fin) / 60;
     }
 
@@ -64,16 +87,14 @@ class EmploiDuTemps extends Model
     public function getJourFrancaisAttribute(): string
     {
         $jours = [
-            'monday' => 'Lundi',
-            'tuesday' => 'Mardi',
-            'wednesday' => 'Mercredi',
-            'thursday' => 'Jeudi',
-            'friday' => 'Vendredi',
-            'saturday' => 'Samedi',
-            'sunday' => 'Dimanche'
+            'lundi' => 'Lundi',
+            'mardi' => 'Mardi',
+            'mercredi' => 'Mercredi',
+            'jeudi' => 'Jeudi',
+            'vendredi' => 'Vendredi'
         ];
 
-        return $jours[strtolower($this->jour_semaine)] ?? $this->jour_semaine;
+        return $jours[$this->attributes['jour_semaine'] ?? 'lundi'] ?? $this->attributes['jour_semaine'] ?? 'lundi';
     }
 
     /**
@@ -84,10 +105,10 @@ class EmploiDuTemps extends Model
         $types = [
             'presentiel' => 'Présentiel',
             'elearning' => 'E-learning',
-            'workshop' => 'Atelier'
+            'workshop' => 'Workshop'
         ];
 
-        return $types[$this->type] ?? $this->type;
+        return $types[$this->attributes['type'] ?? 'presentiel'] ?? 'Présentiel';
     }
 
     /**
@@ -101,7 +122,7 @@ class EmploiDuTemps extends Model
             'workshop' => 'bg-purple-100 text-purple-800'
         ];
 
-        return $couleurs[$this->type] ?? 'bg-gray-100 text-gray-800';
+        return $couleurs[$this->attributes['type'] ?? 'presentiel'] ?? 'bg-gray-100 text-gray-800';
     }
 
     /**
@@ -109,8 +130,8 @@ class EmploiDuTemps extends Model
      */
     public function isAujourdhui(): bool
     {
-        $aujourdhui = Carbon::now()->locale('fr')->dayName;
-        return strtolower($aujourdhui) === strtolower($this->jour_semaine);
+        $aujourdhui = Carbon::now()->locale('fr')->isoFormat('dddd');
+        return strtolower($aujourdhui) === strtolower($this->attributes['jour_semaine'] ?? 'lundi');
     }
 
     /**
@@ -118,10 +139,69 @@ class EmploiDuTemps extends Model
      */
     public function isCetteSemaine(): bool
     {
-        $lundi = Carbon::now()->startOfWeek(Carbon::MONDAY);
-        $vendredi = $lundi->copy()->endOfWeek(Carbon::FRIDAY);
-        
-        // Logique pour vérifier si l'emploi du temps s'applique cette semaine
-        return true; // Simplifié pour l'exemple
+        $dateDebut = Carbon::parse($this->attributes['date_debut_semaine']);
+        $dateFin = Carbon::parse($this->attributes['date_fin_semaine']);
+        $maintenant = Carbon::now();
+
+        return $maintenant->between($dateDebut, $dateFin);
+    }
+
+    /**
+     * Vérifier si le cours est suspendu (jour férié ou malentendu)
+     */
+    public function isSuspendu(): bool
+    {
+        return $this->est_jour_ferie || $this->est_malentendu;
+    }
+
+    /**
+     * Obtenir le statut du cours avec les raisons de suspension
+     */
+    public function getStatutCoursAttribute(): string
+    {
+        if ($this->est_jour_ferie) {
+            return 'Jour férié';
+        }
+
+        if ($this->est_malentendu) {
+            return 'Malentendu - Cours suspendu';
+        }
+
+        return 'Normal';
+    }
+
+    /**
+     * Obtenir la couleur du statut
+     */
+    public function getCouleurStatutAttribute(): string
+    {
+        if ($this->est_jour_ferie) {
+            return 'bg-red-100 text-red-800';
+        }
+
+        if ($this->est_malentendu) {
+            return 'bg-orange-100 text-orange-800';
+        }
+
+        return 'bg-green-100 text-green-800';
+    }
+
+    /**
+     * Obtenir la raison de suspension
+     */
+    public function getRaisonSuspensionAttribute(): ?string
+    {
+        if ($this->est_jour_ferie) {
+            return 'Jour férié - Aucun cours programmé';
+        }
+
+        if ($this->est_malentendu) {
+            // Utiliser getRawOriginal() pour éviter la boucle infinie
+            $raisonBrute = $this->getRawOriginal('raison_suspension');
+            return $raisonBrute ?: 'Malentendu - Cours suspendu';
+        }
+
+        return null;
     }
 }
+

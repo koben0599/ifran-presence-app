@@ -15,6 +15,10 @@ class EtudiantMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        return $next($request);
+        if (auth()->check() && auth()->user()->role === 'etudiant') {
+            return $next($request);
+        }
+
+        return redirect('/login')->with('error', 'Accès non autorisé');
     }
 }

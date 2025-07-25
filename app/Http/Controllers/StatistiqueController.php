@@ -402,7 +402,62 @@ class StatistiqueController extends Controller
             }
         }
 
-        return view('parent.statistiques', compact('presenceSemaine', 'assiduiteTrimestre', 'assiduiteClasseTrimestre', 'etudiant'));
+        // Récupérer les alertes de présence à risque pour l'enfant
+        $alertes = app(\App\Services\AlerteService::class)->getAlertesEtudiant($etudiant->id);
+
+        return view('parent.statistiques', compact('presenceSemaine', 'assiduiteTrimestre', 'assiduiteClasseTrimestre', 'etudiant', 'alertes'));
+    }
+
+    public function presenceParEtudiant($classeId, $dateDebut, $dateFin)
+    {
+        $classe = Classe::findOrFail($classeId);
+        $etudiants = $classe->etudiants ?? User::where('role', 'etudiant')->where('classe_id', $classeId)->get();
+        $dateDebut = Carbon::parse($dateDebut);
+        $dateFin = Carbon::parse($dateFin);
+
+        $labels = [];
+        $data = [];
+        $colors = [];
+        $etudiantsData = [];
+
+        foreach ($etudiants as $etudiant) {
+            $total = Presence::where('etudiant_id', $etudiant->id)
+                ->whereBetween('date', [$dateDebut, $dateFin])
+                ->count();
+            $presents = Presence::where('etudiant_id', $etudiant->id)
+                ->whereBetween('date', [$dateDebut, $dateFin])
+                ->where('statut', 'present')
+                ->count();
+            $taux = $total > 0 ? round(($presents / $total) * 100, 2) : 0;
+            $etudiantsData[] = [
+                'label' => $etudiant->prenom . ' ' . $etudiant->nom,
+                'taux' => $taux
+            ];
+        }
+        // Tri décroissant
+        usort($etudiantsData, function($a, $b) { return $b['taux'] <=> $a['taux']; });
+        foreach ($etudiantsData as $item) {
+            $labels[] = $item['label'];
+            $data[] = $item['taux'];
+            // Couleur selon le taux
+            if ($item['taux'] >= 90) {
+                $colors[] = '#006400';
+            } elseif ($item['taux'] >= 85) {
+                $colors[] = '#32CD32';
+            } elseif ($item['taux'] > 15) {
+                $colors[] = '#FFA500';
+            } else {
+                $colors[] = '#FF0000';
+            }
+        }
+        return view('statistiques.presence_par_etudiant', [
+            'labels' => $labels,
+            'data' => $data,
+            'colors' => $colors,
+            'classe' => $classe,
+            'dateDebut' => $dateDebut,
+            'dateFin' => $dateFin,
+        ]);
     }
 
     private function getTrimestres()

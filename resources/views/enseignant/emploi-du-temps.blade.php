@@ -2,229 +2,212 @@
 
 @section('content')
 <div class="container mx-auto px-4 py-8">
-    <!-- En-tête -->
+    <!-- Bloc Semaine courante -->
+    <div class="mb-12">
+        <h1 class="text-3xl font-bold text-blue-900 mb-2">Mon Emploi du Temps</h1>
+        <p class="text-gray-600 mb-1">Semaine {{ \Carbon\Carbon::now()->weekOfYear }} ({{ \Carbon\Carbon::now()->startOfWeek()->format('d/m/Y') }} au {{ \Carbon\Carbon::now()->endOfWeek()->format('d/m/Y') }})</p>
+
+        <!-- Filtres -->
+        <div class="mb-6 bg-white rounded-lg shadow p-4 flex flex-wrap gap-4 items-center">
+            <label class="text-sm font-medium text-gray-700">Classe :</label>
+            <select id="classeFilter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                <option value="">Toutes les classes</option>
+                @foreach($emploiParClasse as $classeId => $data)
+                    <option value="{{ $classeId }}">{{ $data['classe']->nom }}</option>
+                @endforeach
+            </select>
+
+            <label class="text-sm font-medium text-gray-700">Type :</label>
+            <select id="typeFilter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                <option value="">Tous les types</option>
+                <option value="presentiel">Présentiel</option>
+                <option value="elearning">E-learning</option>
+                <option value="workshop">Workshop</option>
+            </select>
+
+            <label class="text-sm font-medium text-gray-700">Jour :</label>
+            <select id="jourFilter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                <option value="">Tous les jours</option>
+                <option value="lundi">Lundi</option>
+                <option value="mardi">Mardi</option>
+                <option value="mercredi">Mercredi</option>
+                <option value="jeudi">Jeudi</option>
+                <option value="vendredi">Vendredi</option>
+            </select>
+
+            <label class="text-sm font-medium text-gray-700">Module :</label>
+            <input id="moduleFilter" type="text" placeholder="Nom du module" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+
+            <button id="resetFilters" class="text-sm text-gray-500 hover:text-gray-700 underline ml-2">Réinitialiser</button>
+        </div>
+        @if(empty($emploiParClasse))
+            <div class="bg-white rounded-lg shadow p-8 text-center mt-6">
+                <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                </svg>
+                <h3 class="mt-2 text-sm font-medium text-gray-900">Aucun emploi du temps pour cette semaine</h3>
+                <p class="mt-1 text-sm text-gray-500">Vous n'avez pas encore d'emploi du temps assigné pour cette semaine.</p>
+            </div>
+        @else
+            <div class="space-y-8 mt-6">
+                @foreach($emploiParClasse as $classeId => $data)
+                @php $classe = $data['classe']; $emplois = $data['emplois']; @endphp
+                <div class="bg-white rounded-lg shadow-lg overflow-hidden classe-section" data-classe="{{ $classeId }}">
+                    <div class="bg-gradient-to-r from-blue-500 to-blue-600 px-6 py-4 text-white">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h2 class="text-xl font-semibold">{{ $classe->nom }}</h2>
+                                <p class="text-blue-100 text-sm">{{ $emplois->flatten()->count() }} créneaux cette semaine</p>
+                                <p class="text-blue-100 text-xs">
+                                    Semaine du {{ \Carbon\Carbon::now()->startOfWeek()->format('d/m/Y') }} au {{ \Carbon\Carbon::now()->endOfWeek()->format('d/m/Y') }}
+                                </p>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span class="inline-flex items-center px-3 py-1 bg-blue-700 text-white rounded text-sm">
+                                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                                    </svg>
+                                    {{ $classe->etudiants->count() }} étudiants
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        @include('partials.table-creneaux', [
+                            'emplois' => $emplois,
+                            'joursSemaine' => ['lundi','mardi','mercredi','jeudi','vendredi'],
+                            'periodes' => [
+                                'matin' => ['label' => 'Matin', 'heure_debut' => '09:00', 'heure_fin' => '12:00'],
+                                'apres_midi' => ['label' => 'Après-midi', 'heure_debut' => '14:00', 'heure_fin' => '17:00'],
+                            ],
+                            'classeId' => $classeId,
+                            'actions' => false
+                        ])
+                    </div>
+                </div>
+                @endforeach
+            </div>
+        @endif
+    </div>
+
+    <!-- Séparateur visuel -->
+    <hr class="my-12 border-t-2 border-gray-200">
+
+    <!-- Bloc Historique -->
     <div class="mb-8">
-        <div class="flex items-center justify-between">
-            <div>
-                <h1 class="text-3xl font-bold text-gray-900">Mon Emploi du Temps</h1>
-                <p class="text-gray-600 mt-2">Planning hebdomadaire de vos cours</p>
-            </div>
-            <div class="flex items-center space-x-4">
-                <form method="POST" action="{{ route('enseignant.generer-seances') }}" class="inline">
-                    @csrf
-                    <button type="submit" class="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
-                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
-                        </svg>
-                        Générer les séances
-                    </button>
-                </form>
-                <a href="{{ route('enseignant.planning-semaine') }}" class="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
-                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                    </svg>
-                    Voir le planning
-                </a>
-            </div>
-        </div>
-    </div>
-
-    <!-- Messages de succès/erreur -->
-    @if(session('success'))
-    <div class="mb-6 bg-green-50 border border-green-200 rounded-lg p-4">
-        <div class="flex items-center">
-            <svg class="w-5 h-5 text-green-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-            <p class="text-green-800">{{ session('success') }}</p>
-        </div>
-    </div>
-    @endif
-
-    @if(session('error'))
-    <div class="mb-6 bg-red-50 border border-red-200 rounded-lg p-4">
-        <div class="flex items-center">
-            <svg class="w-5 h-5 text-red-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"></path>
-            </svg>
-            <p class="text-red-800">{{ session('error') }}</p>
-        </div>
-    </div>
-    @endif
-
-    <!-- Grille de l'emploi du temps -->
-    <div class="bg-white rounded-lg shadow-lg overflow-hidden">
-        <!-- En-tête du tableau -->
-        <div class="bg-gray-50 px-6 py-4 border-b border-gray-200">
-            <h2 class="text-lg font-semibold text-gray-900">Planning hebdomadaire</h2>
-            <p class="text-sm text-gray-600 mt-1">Cliquez sur "Générer les séances" pour créer les séances de la semaine courante</p>
-        </div>
-
-        <!-- Tableau de l'emploi du temps -->
+        <h2 class="text-2xl font-bold text-gray-800 mb-4">Historique de mes emplois du temps</h2>
+        @if($historiqueEmplois->isNotEmpty())
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Horaire</th>
-                        @foreach($joursSemaine as $jour)
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            {{ ucfirst($jour) }}
-                        </th>
-                        @endforeach
+                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Semaine</th>
+                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Classe</th>
+                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Module</th>
+                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Jour</th>
+                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Horaire</th>
+                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Salle</th>
+                        <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
                     </tr>
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
-                    @php
-                        $horaires = [
-                            '08:00' => '08:00-10:00',
-                            '10:00' => '10:00-12:00',
-                            '14:00' => '14:00-16:00',
-                            '16:00' => '16:00-18:00'
-                        ];
-                    @endphp
-
-                    @foreach($horaires as $heure => $plage)
-                    <tr class="hover:bg-gray-50">
-                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                            {{ $plage }}
+                    @foreach($historiqueEmplois as $emploi)
+                    <tr>
+                        <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-900">
+                            Semaine {{ \Carbon\Carbon::parse($emploi->date_debut_semaine)->weekOfYear }}<br>
+                            <span class="text-xs text-gray-500">{{ \Carbon\Carbon::parse($emploi->date_debut_semaine)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($emploi->date_fin_semaine)->format('d/m/Y') }}</span>
                         </td>
-                        @foreach($joursSemaine as $jour)
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            @php
-                                $emplois = $emploiOrganise[$jour] ?? collect();
-                                $emploi = $emplois->where('heure_debut', $heure)->first();
-                            @endphp
-
-                            @if($emploi)
-                            <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                                <div class="flex items-start justify-between">
-                                    <div class="flex-1">
-                                        <h4 class="text-sm font-semibold text-blue-900">
-                                            {{ $emploi->module->nom ?? 'Module non défini' }}
-                                        </h4>
-                                        <p class="text-xs text-blue-700 mt-1">
-                                            {{ $emploi->classe->nom ?? 'Classe non définie' }}
-                                        </p>
-                                        <p class="text-xs text-blue-600 mt-1">
-                                            {{ $emploi->salle }}
-                                        </p>
-                                    </div>
-                                    <div class="ml-2">
-                                        @if($emploi->type === 'presentiel')
-                                            <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                                Présentiel
-                                            </span>
-                                        @elseif($emploi->type === 'elearning')
-                                            <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
-                                                E-learning
-                                            </span>
-                                        @else
-                                            <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
-                                                Workshop
-                                            </span>
-                                        @endif
-                                    </div>
-                                </div>
-                            </div>
+                        <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-900">{{ $emploi->classe->nom ?? '-' }}</td>
+                        <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-900">{{ $emploi->module->nom ?? '-' }}</td>
+                        <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-900">{{ ucfirst($emploi->jour_semaine) }}</td>
+                        <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-900">{{ $emploi->heure_debut }} - {{ $emploi->heure_fin }}</td>
+                        <td class="px-4 py-2 whitespace-nowrap text-sm">
+                            @if($emploi->type === 'presentiel')
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">Présentiel</span>
+                            @elseif($emploi->type === 'elearning')
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">E-learning</span>
                             @else
-                            <div class="text-gray-400 text-sm">-</div>
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">Workshop</span>
                             @endif
                         </td>
-                        @endforeach
+                        <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-900">{{ $emploi->salle }}</td>
+                        <td class="px-4 py-2 whitespace-nowrap text-sm">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">Publié</span>
+                        </td>
                     </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
-    </div>
-
-    <!-- Informations -->
-    <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="bg-blue-50 rounded-lg p-4">
-            <div class="flex items-center">
-                <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center mr-3">
-                    <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
-                    </svg>
-                </div>
-                <div>
-                    <h3 class="font-semibold text-blue-900">Cours Présentiel</h3>
-                    <p class="text-sm text-blue-700">En salle de classe</p>
-                </div>
-            </div>
+        @else
+        <div class="bg-white rounded-lg shadow p-8 text-center">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+            </svg>
+            <h3 class="mt-2 text-sm font-medium text-gray-900">Aucun emploi du temps passé</h3>
         </div>
-
-        <div class="bg-purple-50 rounded-lg p-4">
-            <div class="flex items-center">
-                <div class="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center mr-3">
-                    <svg class="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
-                    </svg>
-                </div>
-                <div>
-                    <h3 class="font-semibold text-purple-900">E-Learning</h3>
-                    <p class="text-sm text-purple-700">Cours en ligne</p>
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-orange-50 rounded-lg p-4">
-            <div class="flex items-center">
-                <div class="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center mr-3">
-                    <svg class="w-4 h-4 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
-                    </svg>
-                </div>
-                <div>
-                    <h3 class="font-semibold text-orange-900">Workshop</h3>
-                    <p class="text-sm text-orange-700">Exercices pratiques</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Actions rapides -->
-    <div class="mt-8 bg-gray-50 border border-gray-200 rounded-lg p-4">
-        <div class="flex items-center justify-between">
-            <div>
-                <h3 class="text-sm font-medium text-gray-800">Actions rapides</h3>
-                <p class="text-sm text-gray-600 mt-1">
-                    Accédez rapidement à vos séances et à la saisie des présences
-                </p>
-            </div>
-            <div class="flex items-center space-x-4">
-                <a href="{{ route('enseignant.seances') }}" class="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
-                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                    </svg>
-                    Mes séances
-                </a>
-                <a href="{{ route('enseignant.presences') }}" class="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
-                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
-                    Saisir présences
-                </a>
-            </div>
-        </div>
+        @endif
     </div>
 </div>
+@endsection 
 
-<style>
-/* Animations personnalisées */
-.card-hover {
-    transition: all 0.3s ease;
-}
+@section('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const classeFilter = document.getElementById('classeFilter');
+    const typeFilter = document.getElementById('typeFilter');
+    const jourFilter = document.getElementById('jourFilter');
+    const moduleFilter = document.getElementById('moduleFilter');
+    const resetBtn = document.getElementById('resetFilters');
 
-.card-hover:hover {
-    transform: translateY(-2px);
-}
+    function filterRows() {
+        const selectedClasse = classeFilter.value;
+        const selectedType = typeFilter.value;
+        const selectedJour = jourFilter.value;
+        const moduleText = moduleFilter.value.toLowerCase();
 
-/* Responsive design */
-@media (max-width: 768px) {
-    .grid {
-        grid-template-columns: 1fr;
+        document.querySelectorAll('.classe-section').forEach(section => {
+            // Filtre par classe (affiche/masque la section)
+            let sectionVisible = !selectedClasse || section.dataset.classe === selectedClasse;
+            let hasVisibleRow = false;
+
+            section.querySelectorAll('.emploi-row').forEach(row => {
+                // Sélectionne les bonnes colonnes
+                const tds = row.querySelectorAll('td');
+                const jour = tds[0].innerText.trim().toLowerCase();
+                const moduleNom = tds[3].querySelector('.text-gray-900').innerText.trim().toLowerCase();
+                const type = row.dataset.type;
+
+                let show = true;
+                if (selectedType && type !== selectedType) show = false;
+                if (selectedJour && jour !== selectedJour) show = false;
+                if (moduleText && !moduleNom.includes(moduleText)) show = false;
+
+                // Si la section est masquée par le filtre classe, on masque tout
+                if (!sectionVisible) show = false;
+
+                row.style.display = show ? '' : 'none';
+                if (show) hasVisibleRow = true;
+            });
+
+            // Affiche la section seulement si au moins une ligne est visible
+            section.style.display = hasVisibleRow ? '' : 'none';
+        });
     }
-}
-</style>
+
+    classeFilter.addEventListener('change', filterRows);
+    typeFilter.addEventListener('change', filterRows);
+    jourFilter.addEventListener('change', filterRows);
+    moduleFilter.addEventListener('input', filterRows);
+    resetBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        classeFilter.value = '';
+        typeFilter.value = '';
+        jourFilter.value = '';
+        moduleFilter.value = '';
+        filterRows();
+    });
+});
+</script>
 @endsection 

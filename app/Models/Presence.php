@@ -25,4 +25,9 @@ class Presence extends Model
     {
         return $this->belongsTo(Seance::class);
     }
+
+    public function justification()
+    {
+        return $this->hasOne(Justification::class, 'presence_id');
+    }
 }
