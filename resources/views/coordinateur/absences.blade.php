@@ -107,12 +107,22 @@
     <div class="flex flex-col space-y-4 sm:space-y-0 sm:flex-row sm:items-center sm:justify-between">
         <h2 class="text-lg sm:text-xl font-bold text-gray-800">Liste des étudiants absents</h2>
         <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4">
-            <select id="statusFilter" onchange="filterAbsences()" class="border border-gray-300 rounded-lg px-3 sm:px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                <option value="">Tous les statuts</option>
-                <option value="non_justifie">Non justifiées</option>
-                <option value="justifie">Justifiées</option>
-            </select>
-            <input type="text" id="searchInput" onkeyup="filterAbsences()" placeholder="Rechercher un étudiant..." class="border border-gray-300 rounded-lg px-3 sm:px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            <form id="filterForm" class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2 items-center">
+                <select id="classeFilter" name="classe" onchange="filterAbsences()" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    <option value="">Toutes les classes</option>
+                    @foreach($absences->pluck('seance.classe')->unique('id') as $classe)
+                        @if($classe)
+                        <option value="{{ $classe->id }}">{{ $classe->nom }}</option>
+                        @endif
+                    @endforeach
+                </select>
+                <select id="statusFilter" onchange="filterAbsences()" class="border border-gray-300 rounded-lg px-3 sm:px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    <option value="">Tous les statuts</option>
+                    <option value="non_justifie">Non justifiées</option>
+                    <option value="justifie">Justifiées</option>
+                </select>
+                <input type="text" id="searchInput" onkeyup="filterAbsences()" placeholder="Rechercher un étudiant..." class="border border-gray-300 rounded-lg px-3 sm:px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            </form>
         </div>
     </div>
 </div>
@@ -137,6 +147,7 @@
             <thead class="bg-gray-50">
                 <tr>
             <th class="px-4 py-2">Étudiant</th>
+            <th class="px-4 py-2">Classe</th>
             <th class="px-4 py-2">Séance</th>
             <th class="px-4 py-2">Type</th>
             <th class="px-4 py-2">Statut</th>
@@ -149,9 +160,11 @@
                 $type = $absence->seance->type ?? '';
                 if($selectedType !== 'all' && $type !== $selectedType) continue;
                 $justification = $absence->justification;
+                $classeNom = $absence->seance->classe->nom ?? '';
             @endphp
-            <tr class="hover:bg-blue-50 transition-all duration-200">
+            <tr class="hover:bg-blue-50 transition-all duration-200 absence-row" data-justifie="{{ $absence->justifie ? 'justifie' : 'non_justifie' }}" data-student="{{ strtolower($absence->etudiant->prenom . ' ' . $absence->etudiant->nom) }}" data-classe="{{ $absence->seance->classe->id ?? '' }}">
                 <td class="px-4 py-2 font-semibold text-gray-800">{{ $absence->etudiant->prenom }} {{ $absence->etudiant->nom }}</td>
+                <td class="px-4 py-2 text-gray-700">{{ $classeNom }}</td>
                 <td class="px-4 py-2">{{ $absence->seance->module->nom ?? '' }}<br><span class="text-xs text-gray-500">{{ $absence->seance->date_debut ?? '' }}</span></td>
                 <td class="px-4 py-2">
                     @if($type === 'elearning')
@@ -190,7 +203,7 @@
                         @if($justification->piece_jointe)
                             <a href="{{ asset('storage/' . $justification->piece_jointe) }}" target="_blank" class="inline-block text-blue-600 hover:underline text-xs">Voir la pièce jointe</a>
                         @endif
-                    @elseif(!$absence->justifie && in_array($type, ['elearning', 'workshop']))
+                    @elseif(!$absence->justifie)
                         <button type="button" onclick="openJustificationModal({{ $absence->id }})" class="text-blue-600 hover:underline text-xs">Justifier</button>
                     @endif
                 </td>
@@ -293,15 +306,17 @@ document.addEventListener('keydown', function(event) {
 function filterAbsences() {
     const statusFilter = document.getElementById('statusFilter').value;
     const searchFilter = document.getElementById('searchInput').value.toLowerCase();
+    const classeFilter = document.getElementById('classeFilter').value;
     const rows = document.getElementsByClassName('absence-row');
 
     Array.from(rows).forEach(row => {
         const status = row.dataset.justifie;
         const student = row.dataset.student;
+        const classe = row.dataset.classe;
         const statusMatch = !statusFilter || status === statusFilter;
         const searchMatch = !searchFilter || student.includes(searchFilter);
-
-        row.style.display = statusMatch && searchMatch ? '' : 'none';
+        const classeMatch = !classeFilter || classe === classeFilter;
+        row.style.display = statusMatch && searchMatch && classeMatch ? '' : 'none';
     });
 }
 

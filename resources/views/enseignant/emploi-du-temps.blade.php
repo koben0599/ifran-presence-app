@@ -5,7 +5,59 @@
     <!-- Bloc Semaine courante -->
     <div class="mb-12">
         <h1 class="text-3xl font-bold text-blue-900 mb-2">Mon Emploi du Temps</h1>
-        <p class="text-gray-600 mb-1">Semaine {{ \Carbon\Carbon::now()->weekOfYear }} ({{ \Carbon\Carbon::now()->startOfWeek()->format('d/m/Y') }} au {{ \Carbon\Carbon::now()->endOfWeek()->format('d/m/Y') }})</p>
+
+        <!-- Sélecteur de semaine -->
+        <div class="mb-6 bg-white rounded-lg shadow p-4">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold text-gray-800">Sélectionner une semaine</h2>
+                <div class="flex items-center space-x-2">
+                    <a href="{{ route('enseignant.emploi-du-temps', ['semaine' => $lundi->copy()->subWeek()->format('Y-m-d')]) }}"
+                       class="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                        </svg>
+                        Semaine précédente
+                    </a>
+
+                    <a href="{{ route('enseignant.emploi-du-temps') }}"
+                       class="inline-flex items-center px-3 py-2 border border-blue-300 rounded-md text-sm font-medium text-blue-700 bg-blue-50 hover:bg-blue-100">
+                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                        Semaine actuelle
+                    </a>
+
+                    <a href="{{ route('enseignant.emploi-du-temps', ['semaine' => $lundi->copy()->addWeek()->format('Y-m-d')]) }}"
+                       class="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+                        Semaine suivante
+                        <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                        </svg>
+                    </a>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                @foreach($semainesDisponibles as $semaine)
+                <a href="{{ route('enseignant.emploi-du-temps', ['semaine' => $semaine['lundi']]) }}"
+                   class="block p-4 border rounded-lg hover:bg-blue-50 hover:border-blue-300 transition-colors {{ $semaine['lundi'] === $lundi->format('Y-m-d') ? 'bg-blue-100 border-blue-400' : 'bg-white border-gray-200' }}">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="font-medium text-gray-900">Semaine {{ $semaine['semaine'] }}</p>
+                            <p class="text-sm text-gray-600">{{ $semaine['periode'] }}</p>
+                        </div>
+                        @if($semaine['lundi'] === $lundi->format('Y-m-d'))
+                        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                        @endif
+                    </div>
+                </a>
+                @endforeach
+            </div>
+        </div>
+
+        <p class="text-gray-600 mb-1">Semaine {{ $lundi->weekOfYear }} ({{ $lundi->format('d/m/Y') }} au {{ $lundi->copy()->addDays(4)->format('d/m/Y') }})</p>
 
         <!-- Filtres -->
         <div class="mb-6 bg-white rounded-lg shadow p-4 flex flex-wrap gap-4 items-center">
@@ -57,9 +109,9 @@
                         <div class="flex items-center justify-between">
                             <div>
                                 <h2 class="text-xl font-semibold">{{ $classe->nom }}</h2>
-                                <p class="text-blue-100 text-sm">{{ $emplois->flatten()->count() }} créneaux cette semaine</p>
+                                <p class="text-blue-100 text-sm">{{ $emplois->flatten()->count() }} séances cette semaine</p>
                                 <p class="text-blue-100 text-xs">
-                                    Semaine du {{ \Carbon\Carbon::now()->startOfWeek()->format('d/m/Y') }} au {{ \Carbon\Carbon::now()->endOfWeek()->format('d/m/Y') }}
+                                    Semaine du {{ $lundi->format('d/m/Y') }} au {{ $lundi->copy()->addDays(4)->format('d/m/Y') }}
                                 </p>
                             </div>
                             <div class="flex items-center space-x-2">
@@ -150,7 +202,7 @@
         @endif
     </div>
 </div>
-@endsection 
+@endsection
 
 @section('scripts')
 <script>
@@ -210,4 +262,4 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
-@endsection 
+@endsection

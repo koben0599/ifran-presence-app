@@ -32,80 +32,179 @@
 <!-- Graphique : Taux de présence par étudiant -->
 <div class="bg-white rounded-lg shadow p-6 mb-8">
     <h3 class="text-lg font-semibold mb-4">Taux de présence par étudiant</h3>
-    <canvas id="chartEtudiants" height="60"></canvas>
+    <div class="h-96">
+        <canvas id="chartEtudiants"></canvas>
+    </div>
 </div>
 
 <!-- Graphique : Taux de présence par classe -->
 <div class="bg-white rounded-lg shadow p-6 mb-8">
     <h3 class="text-lg font-semibold mb-4">Taux de présence par classe</h3>
-    <canvas id="chartClasses" height="60"></canvas>
-</div>
-
-<!-- Graphique : Volume de cours par type -->
-<div class="bg-white rounded-lg shadow p-6 mb-8 flex items-center justify-center h-56">
-    <h3 class="sr-only">Volume de cours par type</h3>
-    <div class="w-full h-full flex items-center justify-center">
-        <canvas id="chartVolume" class="w-full h-full"></canvas>
+    <div class="h-80">
+        <canvas id="chartClasses"></canvas>
     </div>
 </div>
 
-<!-- Chart.js CDN -->
+<!-- Graphique : Volume de cours par type -->
+<div class="bg-white rounded-lg shadow p-6 mb-8">
+    <h3 class="text-lg font-semibold mb-4">Volume de cours par type</h3>
+    <div class="h-80">
+        <canvas id="chartVolume"></canvas>
+    </div>
+</div>
+
+<!-- Légende des couleurs -->
+<div class="bg-white rounded-lg shadow p-6">
+    <h3 class="text-lg font-semibold mb-4">Légende des couleurs</h3>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="flex items-center">
+            <div class="w-4 h-4 bg-green-500 rounded mr-2"></div>
+            <span class="text-sm text-gray-700">≥ 85% (Excellent)</span>
+        </div>
+        <div class="flex items-center">
+            <div class="w-4 h-4 bg-blue-500 rounded mr-2"></div>
+            <span class="text-sm text-gray-700">70-84% (Bon)</span>
+        </div>
+        <div class="flex items-center">
+            <div class="w-4 h-4 bg-yellow-500 rounded mr-2"></div>
+            <span class="text-sm text-gray-700">50-69% (Moyen)</span>
+        </div>
+        <div class="flex items-center">
+            <div class="w-4 h-4 bg-red-500 rounded mr-2"></div>
+            <span class="text-sm text-gray-700">&lt; 50% (Faible)</span>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-// Taux de présence par étudiant
-const dataEtudiants = {
-    labels: {!! json_encode(array_map(fn($e) => $e['nom'].' '.$e['prenom'], $presencesParEtudiant)) !!},
-    datasets: [{
-        label: 'Taux de présence (%)',
-        data: {!! json_encode(array_map(fn($e) => $e['taux'], $presencesParEtudiant)) !!},
-        backgroundColor: {!! json_encode(array_map(fn($e) =>
-            $e['taux'] >= 80 ? '#059669' : ($e['taux'] >= 60 ? '#4ade80' : ($e['taux'] >= 40 ? '#f59e42' : '#ef4444')),
-            $presencesParEtudiant)) !!},
-    }]
-};
-new Chart(document.getElementById('chartEtudiants'), {
+// Graphique : Taux de présence par étudiant
+const ctxEtudiants = document.getElementById('chartEtudiants').getContext('2d');
+new Chart(ctxEtudiants, {
     type: 'bar',
-    data: dataEtudiants,
+    data: {
+        labels: {!! json_encode(array_column($presencesParEtudiant, 'nom')) !!},
+        datasets: [{
+            label: 'Taux de présence (%)',
+            data: {!! json_encode(array_column($presencesParEtudiant, 'taux')) !!},
+            backgroundColor: {!! json_encode(array_map(function($item) {
+                if ($item['taux'] >= 85) return 'rgba(34, 197, 94, 0.8)';
+                if ($item['taux'] >= 70) return 'rgba(59, 130, 246, 0.8)';
+                if ($item['taux'] >= 50) return 'rgba(245, 158, 11, 0.8)';
+                return 'rgba(239, 68, 68, 0.8)';
+            }, $presencesParEtudiant)) !!},
+            borderColor: {!! json_encode(array_map(function($item) {
+                if ($item['taux'] >= 85) return 'rgb(34, 197, 94)';
+                if ($item['taux'] >= 70) return 'rgb(59, 130, 246)';
+                if ($item['taux'] >= 50) return 'rgb(245, 158, 11)';
+                return 'rgb(239, 68, 68)';
+            }, $presencesParEtudiant)) !!},
+            borderWidth: 1
+        }]
+    },
     options: {
-        indexAxis: 'y',
-        plugins: { legend: { display: false } },
-        scales: { x: { min: 0, max: 100, ticks: { callback: v => v + '%' } } }
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true,
+                max: 100,
+                ticks: {
+                    callback: function(value) {
+                        return value + '%';
+                    }
+                }
+            }
+        },
+        plugins: {
+            legend: {
+                display: false
+            }
+        }
     }
 });
 
-// Taux de présence par classe
-const dataClasses = {
-    labels: {!! json_encode(array_map(fn($c) => $c['nom'], $presencesParClasse)) !!},
-    datasets: [{
-        label: 'Taux de présence (%)',
-        data: {!! json_encode(array_map(fn($c) => $c['taux'], $presencesParClasse)) !!},
-        backgroundColor: '#6366f1',
-    }]
-};
-new Chart(document.getElementById('chartClasses'), {
-    type: 'bar',
-    data: dataClasses,
-    options: {
-        plugins: { legend: { display: false } },
-        scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } }
-    }
-});
-
-// Volume de cours par type
-const dataVolume = {
-    labels: {!! json_encode(array_map('ucfirst', array_keys($volumeCours))) !!},
-    datasets: [{
-        label: 'Volume',
-        data: {!! json_encode(array_values($volumeCours)) !!},
-        backgroundColor: ['#6366f1', '#0ea5e9', '#f59e42'],
-    }]
-};
-new Chart(document.getElementById('chartVolume'), {
+// Graphique : Taux de présence par classe
+const ctxClasses = document.getElementById('chartClasses').getContext('2d');
+new Chart(ctxClasses, {
     type: 'doughnut',
-    data: dataVolume,
+    data: {
+        labels: {!! json_encode(array_column($presencesParClasse, 'classe')) !!},
+        datasets: [{
+            data: {!! json_encode(array_column($presencesParClasse, 'taux')) !!},
+            backgroundColor: [
+                'rgba(34, 197, 94, 0.8)',
+                'rgba(59, 130, 246, 0.8)',
+                'rgba(245, 158, 11, 0.8)',
+                'rgba(239, 68, 68, 0.8)',
+                'rgba(168, 85, 247, 0.8)',
+                'rgba(236, 72, 153, 0.8)'
+            ],
+            borderColor: [
+                'rgb(34, 197, 94)',
+                'rgb(59, 130, 246)',
+                'rgb(245, 158, 11)',
+                'rgb(239, 68, 68)',
+                'rgb(168, 85, 247)',
+                'rgb(236, 72, 153)'
+            ],
+            borderWidth: 2
+        }]
+    },
     options: {
-        plugins: { legend: { position: 'bottom' } }
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            },
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        return context.label + ': ' + context.parsed + '%';
+                    }
+                }
+            }
+        }
+    }
+});
+
+// Graphique : Volume de cours par type
+const ctxVolume = document.getElementById('chartVolume').getContext('2d');
+new Chart(ctxVolume, {
+    type: 'pie',
+    data: {
+        labels: ['Présentiel', 'E-learning', 'Workshop'],
+        datasets: [{
+            data: [
+                {{ $volumeCours['presentiel'] ?? 0 }},
+                {{ $volumeCours['e-learning'] ?? 0 }},
+                {{ $volumeCours['workshop'] ?? 0 }}
+            ],
+            backgroundColor: [
+                'rgba(34, 197, 94, 0.8)',
+                'rgba(59, 130, 246, 0.8)',
+                'rgba(245, 158, 11, 0.8)'
+            ],
+            borderColor: [
+                'rgb(34, 197, 94)',
+                'rgb(59, 130, 246)',
+                'rgb(245, 158, 11)'
+            ],
+            borderWidth: 2
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            }
+        }
     }
 });
 </script>
+@endpush
 @endsection

@@ -9,6 +9,7 @@ use App\Models\Module;
 use App\Models\Classe;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use App\Models\EmploiDuTemps; // Added this import
 
 class CoordinateurController extends Controller
 {
@@ -119,8 +120,36 @@ class CoordinateurController extends Controller
      */
     public function saisirPresenceSeance(\App\Models\Seance $seance)
     {
-        $seance->load('classe.etudiants', 'module');
-        return view('coordinateur.saisir-presence-seance', compact('seance'));
+        // Charger la séance avec la classe et ses étudiants
+        $seance->load(['classe.etudiants', 'module']);
+
+        $etudiants = collect();
+        if ($seance->classe) {
+            // Utiliser la relation many-to-many pour récupérer tous les étudiants
+            $etudiants = $seance->classe->etudiants()->where('role', 'etudiant')->get();
+
+            // Debug pour diagnostiquer le problème
+            \Log::info('DEBUG COORDINATEUR SAISIE PRESENCE', [
+                'seance_id' => $seance->id,
+                'classe_id' => $seance->classe->id,
+                'classe_nom' => $seance->classe->nom,
+                'etudiants_count' => $etudiants->count(),
+                'etudiants_ids' => $etudiants->pluck('id')->toArray(),
+            ]);
+
+            // Si aucun étudiant trouvé via la relation, essayer via classe_id
+            if ($etudiants->isEmpty()) {
+                $etudiants = \App\Models\User::where('role', 'etudiant')
+                    ->where('classe_id', $seance->classe->id)
+                    ->get();
+
+                \Log::info('DEBUG COORDINATEUR SAISIE PRESENCE - Fallback', [
+                    'etudiants_via_classe_id_count' => $etudiants->count(),
+                ]);
+            }
+        }
+
+        return view('coordinateur.saisir-presence-seance', compact('seance', 'etudiants'));
     }
 
     /**
@@ -130,7 +159,7 @@ class CoordinateurController extends Controller
     {
         $classeIds = auth()->user()->classes()->pluck('classes.id');
 
-        $absences = Presence::with(['etudiant', 'seance.module'])
+        $absences = Presence::with(['etudiant', 'seance.module', 'seance'])
             ->where('statut', 'absent')
             ->whereHas('seance', function ($query) use ($classeIds) {
                 $query->whereIn('classe_id', $classeIds);
@@ -152,17 +181,7 @@ class CoordinateurController extends Controller
         return view('coordinateur.absences', compact('absences', 'alertes'));
     }
 
-    /**
-     * Afficher le formulaire de création d'une séance
-     */
-    public function create()
-    {
-        $modules = Module::all();
-        $enseignants = User::where('role', 'enseignant')->get();
-        $classes = auth()->user()->classes()->get();
 
-        return view('coordinateur.create', compact('modules', 'enseignants', 'classes'));
-    }
 
     /**
      * Créer une nouvelle séance
@@ -299,16 +318,22 @@ class CoordinateurController extends Controller
             'piece_jointe' => 'nullable|file|max:2048',
         ]);
 
-        $presence->update([
-            'justifie' => true,
-            'motif_justification' => $request->motif,
+        // Créer la justification
+        $justificationData = [
+            'presence_id' => $presence->id,
             'coordinateur_id' => Auth::id(),
-        ]);
+            'raison' => $request->motif,
+        ];
 
         if ($request->hasFile('piece_jointe')) {
             $path = $request->file('piece_jointe')->store('justifications', 'public');
-            $presence->update(['piece_jointe' => $path]);
+            $justificationData['fichier_justificatif'] = $path;
         }
+
+        \App\Models\Justification::create($justificationData);
+
+        // Mettre à jour la présence
+        $presence->update(['justifie' => true]);
 
         return redirect()->route('coordinateur.absences')
             ->with('success', 'Absence justifiée avec succès.');
@@ -414,37 +439,319 @@ class CoordinateurController extends Controller
     }
 
     /**
-     * Affiche le planning hebdomadaire des classes gérées par le coordinateur
+     * Afficher les classes dont le coordinateur est responsable
+     */
+    public function mesClasses()
+    {
+        $user = auth()->user();
+        $classes = $user->classes()->with(['etudiants' => function($query) {
+            $query->where('role', 'etudiant');
+        }])->get();
+
+        // Statistiques par classe
+        $statsParClasse = [];
+        foreach ($classes as $classe) {
+            $totalEtudiants = $classe->etudiants->count();
+            $seancesCetteSemaine = Seance::where('classe_id', $classe->id)
+                ->whereBetween('date_debut', [now()->startOfWeek(), now()->endOfWeek()])
+                ->count();
+            $absencesNonJustifiees = Presence::where('statut', 'absent')
+                ->where('justifie', false)
+                ->whereHas('seance', function ($query) use ($classe) {
+                    $query->where('classe_id', $classe->id);
+                })->count();
+
+            $statsParClasse[$classe->id] = [
+                'total_etudiants' => $totalEtudiants,
+                'seances_semaine' => $seancesCetteSemaine,
+                'absences_non_justifiees' => $absencesNonJustifiees
+            ];
+        }
+
+        return view('coordinateur.mes-classes', compact('classes', 'statsParClasse'));
+    }
+
+    /**
+     * Afficher le planning hebdomadaire des classes gérées par le coordinateur
      */
     public function emploisSemaine(Request $request)
     {
         $user = auth()->user();
         $classes = $user->classes;
+
+
+
         $lundi = $request->input('semaine') ? \Carbon\Carbon::parse($request->input('semaine'))->startOfWeek(1) : now()->startOfWeek(1);
         $vendredi = $lundi->copy()->endOfWeek(5);
+
+
+
         $joursSemaine = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'];
         $periodes = [
             'matin' => ['label' => 'Matin', 'heure_debut' => '09:00', 'heure_fin' => '12:00'],
             'apres_midi' => ['label' => 'Après-midi', 'heure_debut' => '14:00', 'heure_fin' => '17:00'],
         ];
+
         $emploisParClasse = [];
         foreach ($classes as $classe) {
-            $emplois =
-                \App\Models\EmploiDuTemps::with(['module', 'enseignant'])
+            // Mapping des jours anglais vers français
+            $jourMapping = [
+                'Monday' => 'lundi',
+                'Tuesday' => 'mardi',
+                'Wednesday' => 'mercredi',
+                'Thursday' => 'jeudi',
+                'Friday' => 'vendredi',
+                'Saturday' => 'samedi',
+                'Sunday' => 'dimanche'
+            ];
+
+            // Initialiser la structure pour cette classe
+            $emploisOrganises = [];
+
+            // Initialiser tous les jours et périodes
+            foreach (['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'] as $jour) {
+                $emploisOrganises[$jour] = [
+                    'matin' => collect(),
+                    'apres_midi' => collect()
+                ];
+            }
+
+            // Récupérer les emplois du temps pour cette classe et cette semaine
+            $emplois = EmploiDuTemps::with(['module', 'enseignant'])
                 ->where('classe_id', $classe->id)
-                ->where('est_actif', true)
                 ->where('est_publie', true)
-                ->whereDate('date_debut_semaine', '<=', $lundi)
-                ->whereDate('date_fin_semaine', '>=', $vendredi)
-                ->orderByRaw("FIELD(jour_semaine, 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi')")
-                ->orderBy('heure_debut')
-                ->get()
-                ->groupBy('jour_semaine');
+                // Temporairement : voir tous les emplois publiés
+                ->get();
+
+
+
+            // Remplir avec les emplois existants
+            foreach ($emplois as $emploi) {
+                $jourSemaine = $emploi->jour_semaine;
+                $heure = $emploi->heure_debut;
+
+                \Log::info('Traitement emploi:', [
+                    'emploi_id' => $emploi->id,
+                    'module' => $emploi->module->nom ?? 'N/A',
+                    'jour_semaine' => $jourSemaine,
+                    'heure_debut' => $heure,
+                    'jour_existe' => isset($emploisOrganises[$jourSemaine]),
+                    'emplois_organises_keys' => array_keys($emploisOrganises)
+                ]);
+
+                // Déterminer la période selon les créneaux fixes
+                $periodeKey = null;
+                if ($heure >= '09:00' && $heure < '12:00') {
+                    $periodeKey = 'matin';
+                } elseif ($heure >= '14:00' && $heure < '17:00') {
+                    $periodeKey = 'apres_midi';
+                }
+
+                \Log::info('Analyse période:', [
+                    'heure' => $heure,
+                    'periodeKey' => $periodeKey,
+                    'condition_matin' => ($heure >= '09:00' && $heure < '12:00'),
+                    'condition_apres_midi' => ($heure >= '14:00' && $heure < '17:00')
+                ]);
+
+                // Ajouter l'emploi s'il correspond à un créneau fixe
+                if ($periodeKey && isset($emploisOrganises[$jourSemaine][$periodeKey])) {
+                    $emploisOrganises[$jourSemaine][$periodeKey]->push($emploi);
+                    \Log::info('Emploi ajouté au créneau:', [
+                        'jour' => $jourSemaine,
+                        'periode' => $periodeKey,
+                        'emplois_count' => $emploisOrganises[$jourSemaine][$periodeKey]->count()
+                    ]);
+                } else {
+                    \Log::info('Emploi non ajouté:', [
+                        'periodeKey' => $periodeKey,
+                        'jour_existe' => isset($emploisOrganises[$jourSemaine]),
+                        'periode_existe' => isset($emploisOrganises[$jourSemaine][$periodeKey])
+                    ]);
+                }
+            }
+
             $emploisParClasse[$classe->id] = [
                 'classe' => $classe,
-                'emplois' => $emplois
+                'emplois' => $emploisOrganises,
+                'emplois_data' => $emplois
             ];
         }
+
         return view('coordinateur.emplois-semaine', compact('emploisParClasse', 'joursSemaine', 'periodes', 'lundi', 'vendredi', 'classes'));
+    }
+
+    /**
+     * Afficher une séance spécifique
+     */
+    public function show(Seance $seance)
+    {
+        // Vérifier que le coordinateur a accès à cette séance
+        $classeIds = auth()->user()->classes()->pluck('classes.id');
+        if (!in_array($seance->classe_id, $classeIds->toArray())) {
+            abort(403, 'Accès non autorisé à cette séance.');
+        }
+
+        $seance->load(['module', 'enseignant', 'classe', 'presences.etudiant']);
+
+        return view('coordinateur.seances.show', compact('seance'));
+    }
+
+    /**
+     * Afficher toutes les présences de la classe pour le coordinateur
+     */
+    public function presencesClasse(Request $request)
+    {
+        $classeIds = auth()->user()->classes()->pluck('classes.id');
+
+        // Récupérer la classe sélectionnée ou la première
+        $classeSelectionnee = null;
+        if ($request->filled('classe_id')) {
+            $classeSelectionnee = Classe::find($request->classe_id);
+        } else {
+            $classeSelectionnee = Classe::whereIn('id', $classeIds)->first();
+        }
+
+        if (!$classeSelectionnee) {
+            return redirect()->back()->with('error', 'Aucune classe trouvée');
+        }
+
+        // Récupérer toutes les séances de la classe avec les présences
+        $seances = Seance::with(['module', 'enseignant', 'presences.etudiant'])
+            ->where('classe_id', $classeSelectionnee->id)
+            ->orderBy('date_debut', 'desc')
+            ->get();
+
+        // Statistiques
+        $totalSeances = $seances->count();
+        $totalPresences = $seances->sum(function($seance) {
+            return $seance->presences->count();
+        });
+        $totalPresents = $seances->sum(function($seance) {
+            return $seance->presences->where('statut', 'present')->count();
+        });
+        $totalAbsents = $seances->sum(function($seance) {
+            return $seance->presences->where('statut', 'absent')->count();
+        });
+        $totalRetards = $seances->sum(function($seance) {
+            return $seance->presences->where('statut', 'retard')->count();
+        });
+
+        $tauxPresence = $totalPresences > 0 ? round(($totalPresents / $totalPresences) * 100, 2) : 0;
+
+        // Classes disponibles pour le coordinateur
+        $classes = Classe::whereIn('id', $classeIds)->get();
+
+        return view('coordinateur.presences-classe', compact(
+            'seances',
+            'classeSelectionnee',
+            'classes',
+            'totalSeances',
+            'totalPresences',
+            'totalPresents',
+            'totalAbsents',
+            'totalRetards',
+            'tauxPresence'
+        ));
+    }
+
+    /**
+     * Modifier une présence spécifique
+     */
+    public function modifierPresence(Request $request, Presence $presence)
+    {
+        // Vérifier que le coordinateur a accès à cette classe
+        $classeIds = auth()->user()->classes()->pluck('classes.id');
+        $seance = $presence->seance;
+
+        if (!in_array($seance->classe_id, $classeIds->toArray())) {
+            return redirect()->back()->with('error', 'Accès non autorisé');
+        }
+
+        $request->validate([
+            'statut' => 'required|in:present,absent,retard,justifie'
+        ]);
+
+        $presence->update([
+            'statut' => $request->statut,
+            'commentaire' => $request->commentaire
+        ]);
+
+        return redirect()->back()->with('success', 'Présence modifiée avec succès');
+    }
+
+    /**
+     * Justifier une absence
+     */
+    public function justifierAbsenceCoordinateur(Request $request, Presence $presence)
+    {
+        // Vérifier que le coordinateur a accès à cette classe
+        $classeIds = auth()->user()->classes()->pluck('classes.id');
+        $seance = $presence->seance;
+
+        if (!in_array($seance->classe_id, $classeIds->toArray())) {
+            return redirect()->back()->with('error', 'Accès non autorisé');
+        }
+
+        $request->validate([
+            'raison' => 'required|string|max:255',
+            'commentaire' => 'nullable|string|max:500'
+        ]);
+
+        // Créer ou mettre à jour la justification
+        $presence->justification()->updateOrCreate(
+            ['presence_id' => $presence->id],
+            [
+                'raison' => $request->raison,
+                'commentaire' => $request->commentaire,
+                'statut' => 'approuvee',
+                'approuve_par' => auth()->id(),
+                'date_approbation' => now()
+            ]
+        );
+
+        return redirect()->back()->with('success', 'Absence justifiée avec succès');
+    }
+
+    /**
+     * Créer une séance à partir d'un emploi du temps
+     */
+    public function creerSeanceFromEmploi(Request $request, \App\Models\EmploiDuTemps $emploi)
+    {
+        // Vérifier que le coordinateur a accès à cette classe
+        $classeIds = auth()->user()->classes()->pluck('classes.id');
+        if (!in_array($emploi->classe_id, $classeIds->toArray())) {
+            return redirect()->back()->with('error', 'Accès non autorisé');
+        }
+
+        // Vérifier que c'est un type géré par le coordinateur
+        if (!in_array($emploi->type, ['elearning', 'workshop'])) {
+            return redirect()->back()->with('error', 'Vous ne pouvez créer des séances que pour les types e-learning et workshop');
+        }
+
+        // Calculer la date de la séance basée sur le jour de la semaine
+        $dateSeance = now()->startOfWeek(1); // Lundi
+        $joursSemaine = ['lundi' => 1, 'mardi' => 2, 'mercredi' => 3, 'jeudi' => 4, 'vendredi' => 5];
+        $jourOffset = $joursSemaine[$emploi->jour_semaine] ?? 1;
+        $dateSeance->addDays($jourOffset - 1);
+
+        // Créer la date de début et fin
+        $dateDebut = $dateSeance->copy()->setTimeFromTimeString($emploi->heure_debut);
+        $dateFin = $dateSeance->copy()->setTimeFromTimeString($emploi->heure_fin);
+
+        // Créer la séance
+        $seance = Seance::create([
+            'module_id' => $emploi->module_id,
+            'classe_id' => $emploi->classe_id,
+            'enseignant_id' => $emploi->enseignant_id,
+            'date_debut' => $dateDebut,
+            'date_fin' => $dateFin,
+            'type' => $emploi->type,
+            'salle' => $emploi->salle,
+            'etat' => 'planifie'
+        ]);
+
+        return redirect()->route('coordinateur.seances.presences', $seance)
+            ->with('success', 'Séance créée avec succès. Vous pouvez maintenant saisir les présences.');
     }
 }

@@ -47,23 +47,23 @@ class PresenceController extends Controller
     public function store(Request $request, Seance $seance)
     {
         $this->authorize('update', $seance);
-        
+
         // Vérifier que l'utilisateur a le droit de saisir les présences
         $user = auth()->user();
         if (!$user->isEnseignant() && !$user->isCoordinateur()) {
             return back()->with('error', 'Accès non autorisé.');
         }
-        
+
         if ($user->isEnseignant() && $seance->enseignant_id !== $user->id) {
             return back()->with('error', 'Vous ne pouvez saisir que vos propres séances.');
         }
-        
+
         $now = now();
         $dateDebut = \Carbon\Carbon::parse($seance->date_debut);
         if ($now->diffInDays($dateDebut) > 14) {
             return back()->with('error', 'La saisie n\'est plus modifiable.');
         }
-        
+
         foreach ($request->presences as $etudiant_id => $statut) {
             Presence::updateOrCreate(
                 ['etudiant_id' => $etudiant_id, 'seance_id' => $seance->id],
@@ -107,27 +107,58 @@ class PresenceController extends Controller
 
     public function saisie($seanceId)
     {
-        $seance = Seance::with(['module', 'classe'])->findOrFail($seanceId);
+        $seance = Seance::with(['module', 'classe.etudiants', 'enseignant'])->findOrFail($seanceId);
         $this->authorize('view', $seance);
-        
+
         // Vérifier que l'utilisateur a le droit de saisir les présences
         $user = auth()->user();
         if (!$user->isEnseignant() && !$user->isCoordinateur()) {
             return redirect()->route('home')->with('error', 'Accès non autorisé.');
         }
-        
+
         if ($user->isEnseignant() && $seance->enseignant_id !== $user->id) {
             return redirect()->route('enseignant.dashboard')->with('error', 'Vous ne pouvez saisir que vos propres séances.');
         }
-        
-        $etudiants = User::where('role', 'etudiant')
-            ->where('classe_id', $seance->classe_id)
-            ->get();
-            
+
+        // Utiliser la relation correcte pour récupérer les étudiants
+        $etudiants = collect();
+        if ($seance->classe) {
+            // Utiliser la relation many-to-many pour récupérer tous les étudiants
+            $etudiants = $seance->classe->etudiants()->where('role', 'etudiant')->get();
+
+            // Debug pour diagnostiquer le problème
+            \Log::info('DEBUG PRESENCE CONTROLLER', [
+                'seance_id' => $seance->id,
+                'classe_id' => $seance->classe->id,
+                'classe_nom' => $seance->classe->nom,
+                'etudiants_count' => $etudiants->count(),
+                'etudiants_ids' => $etudiants->pluck('id')->toArray(),
+            ]);
+
+            // Si aucun étudiant trouvé via la relation, essayer via classe_id
+            if ($etudiants->isEmpty()) {
+                $etudiants = User::where('role', 'etudiant')
+                    ->where('classe_id', $seance->classe->id)
+                    ->get();
+
+                \Log::info('DEBUG PRESENCE CONTROLLER - Fallback', [
+                    'etudiants_via_classe_id_count' => $etudiants->count(),
+                ]);
+            }
+        }
+
+        $modifiable = true;
+        $message = null;
+
+        // Restriction de période de saisie/modification (2 semaines avant et après aujourd'hui)
         $now = now();
-        $dateDebut = \Carbon\Carbon::parse($seance->date_debut);
-        $modifiable = $now->diffInDays($dateDebut) <= 14;
-        
-        return view('enseignant.saisie-presences', compact('seance', 'etudiants', 'modifiable'));
+        $debutPeriode = $now->copy()->subWeeks(2);
+        $finPeriode = $now->copy()->addWeeks(2);
+        if ($seance->date_debut < $debutPeriode || $seance->date_debut > $finPeriode) {
+            $modifiable = false;
+            $message = "La période de saisie/modification des présences pour cette séance est dépassée.";
+        }
+
+        return view('enseignant.saisie-presences', compact('seance', 'etudiants', 'modifiable', 'message'));
     }
 }

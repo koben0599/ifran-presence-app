@@ -29,11 +29,11 @@ class PresencesExport implements FromCollection, WithHeadings, WithMapping, With
         $query = Presence::with(['etudiant', 'seance.module'])
             ->whereHas('etudiant', fn($q) => $q->where('classe', $this->classe))
             ->whereHas('seance', fn($q) => $q->whereBetween('date_debut', [$this->dateDebut, $this->dateFin]));
-            
+
         if ($this->moduleId) {
             $query->whereHas('seance', fn($q) => $q->where('module_id', $this->moduleId));
         }
-        
+
         return $query->get();
     }
 
@@ -59,7 +59,7 @@ class PresencesExport implements FromCollection, WithHeadings, WithMapping, With
             $presence->seance->module->nom,
             $presence->seance->date_debut->format('d/m/Y'),
             $presence->seance->date_debut->format('H:i') . ' - ' . $presence->seance->date_fin->format('H:i'),
-            ucfirst($presence->seance->type_cours),
+            ucfirst($presence->seance->type),
             ucfirst($presence->statut),
             $presence->justifie ? 'Oui' : 'Non'
         ];

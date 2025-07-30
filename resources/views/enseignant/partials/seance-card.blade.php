@@ -150,17 +150,18 @@
             @elseif($seance->etat === 'reportee')
                 <span class="flex-1 bg-yellow-100 text-yellow-800 text-center py-2 px-4 rounded-lg flex items-center justify-center text-sm">Séance reportée</span>
             @elseif($dateDebut > $now)
-                <button disabled class="flex-1 bg-gray-300 text-gray-500 text-center py-2 px-4 rounded-lg cursor-not-allowed flex items-center justify-center">
+                <span class="flex-1 bg-gray-100 text-gray-600 text-center py-2 px-4 rounded-lg flex items-center justify-center text-sm">
                     <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>
                     Pas encore commencé
-                </button>
+                </span>
             @else
                 <span class="flex-1 bg-yellow-100 text-yellow-800 text-center py-2 px-4 rounded-lg flex items-center justify-center text-sm">Saisie non autorisée</span>
             @endif
-            {{-- L'enseignant ne doit pas voir le bouton "vue" pour e-learning et workshop --}}
-            @if($user->isEnseignant() && $seance->type === 'presentiel')
+
+            {{-- Bouton "Voir détails" seulement pour les séances qui ont commencé ou sont terminées --}}
+            @if($dateDebut <= $now)
                 <a href="{{ route('seances.saisie', $seance->id) }}"
                    class="bg-gray-200 text-gray-700 p-2 rounded-lg hover:bg-gray-300 transition-colors duration-200"
                    title="Voir les détails">

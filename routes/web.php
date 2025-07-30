@@ -13,6 +13,7 @@ use App\Http\Controllers\ExportController;
 use App\Http\Controllers\JustificationController;
 use App\Http\Controllers\StatistiqueController;
 use App\Http\Controllers\AlerteController;
+use App\Http\Controllers\ParentController;
 
 // Authentification Laravel
 Auth::routes(['register' => false]);
@@ -36,9 +37,11 @@ Route::get('/', function () {
         } elseif ($user->isEnseignant()) {
             return redirect()->route('enseignant.dashboard');
         } elseif ($user->isCoordinateur()) {
-            return redirect()->route('coordinateur.absences');
+            return redirect()->route('coordinateur.index');
         } elseif ($user->isEtudiant()) {
             return redirect()->route('etudiant.absences');
+        } elseif ($user->isParent()) {
+            return redirect()->route('parent.dashboard');
         }
     }
     return redirect()->route('login');
@@ -81,7 +84,7 @@ Route::prefix('admin')->as('admin.')->middleware(['auth', 'admin'])->group(funct
     Route::delete('modules/{module}', [AdminController::class, 'modulesDestroy'])->name('modules.destroy');
 
     // Statistiques avancées
-    Route::get('statistiques', [AdminController::class, 'statistiques'])->name('statistiques');
+    Route::get('statistiques', [StatistiqueController::class, 'index'])->name('statistiques');
 
     // Configuration système
     Route::get('configuration', [AdminController::class, 'configuration'])->name('configuration');
@@ -91,7 +94,12 @@ Route::prefix('admin')->as('admin.')->middleware(['auth', 'admin'])->group(funct
     Route::get('logs', [AdminController::class, 'logs'])->name('logs');
 
     // Génération d'emplois du temps
-    Route::post('generate-emplois', [AdminController::class, 'generateEmploisDuTemps'])->name('generate-emplois');
+
+
+    // Gestion des années scolaires
+    Route::resource('annees-scolaires', \App\Http\Controllers\Admin\AnneeScolaireController::class);
+    Route::post('annees-scolaires/{anneeScolaire}/activate', [\App\Http\Controllers\Admin\AnneeScolaireController::class, 'activate'])->name('annees-scolaires.activate');
+    Route::get('annees-scolaires/active', [\App\Http\Controllers\Admin\AnneeScolaireController::class, 'getActive'])->name('annees-scolaires.active');
 
     // Emplois du temps et exports (existants)
     Route::resource('emplois', EmploiDuTempsController::class)->except(['show']);
@@ -106,15 +114,28 @@ Route::prefix('admin')->as('admin.')->middleware(['auth', 'admin'])->group(funct
 });
 
 // Routes Coordinateur avec fonctionnalités avancées
-Route::prefix('coordinateur')->as('coordinateur.')->middleware(['auth', 'coordinateur'])->group(function () {
-    // Gestion des emplois du temps
-    Route::resource('emplois', CoordinateurController::class);
-    Route::post('emplois/{emploi}/annuler', [CoordinateurController::class, 'annuler'])->name('emplois.annuler');
-    Route::post('emplois/{emploi}/reporter', [CoordinateurController::class, 'reporter'])->name('emplois.reporter');
+Route::prefix('coordinateur')->as('coordinateur.')->middleware(['auth', 'coordinateur', 'coordinateur.classe'])->group(function () {
+    // Gestion des emplois du temps (même contrôleur que admin)
+    Route::resource('emplois', EmploiDuTempsController::class)->except(['show']);
+    Route::post('emplois/store-semaine', [EmploiDuTempsController::class, 'storeSemaine'])->name('emplois.store-semaine');
+    Route::post('emplois/{emploi}/publier', [EmploiDuTempsController::class, 'publierEmploiDuTemps'])->name('emplois.publier');
+    Route::post('emplois/publier-semaine', [EmploiDuTempsController::class, 'publierSemaine'])->name('emplois.publier-semaine');
+    Route::post('emplois/generer-seances-from-edt', [EmploiDuTempsController::class, 'genererSeancesFromEmploiDuTemps'])->name('emplois.generer-seances-from-edt');
+    Route::post('emplois/generer-seances', [EmploiDuTempsController::class, 'genererSeancesSemaine'])->name('emplois.generer-seances');
+
+    // Gestion des séances (annuler/reporter)
+    Route::post('seances/{seance}/annuler', [CoordinateurController::class, 'annuler'])->name('seances.annuler');
+    Route::post('seances/{seance}/reporter', [CoordinateurController::class, 'reporter'])->name('seances.reporter');
+
+    // Gestion des séances (CRUD)
+    Route::resource('seances', CoordinateurController::class)->except(['index', 'destroy']);
 
     // Gestion des absences
     Route::get('absences', [CoordinateurController::class, 'absences'])->name('absences');
     Route::post('absences/{presence}/justifier', [CoordinateurController::class, 'justifierAbsence'])->name('absences.justifier');
+
+    // Mes classes
+    Route::get('mes-classes', [CoordinateurController::class, 'mesClasses'])->name('mes-classes');
 
     // Saisie des présences
     Route::get('presences/learning', [CoordinateurController::class, 'saisirPresencesLearning'])->name('presences.learning');
@@ -122,7 +143,7 @@ Route::prefix('coordinateur')->as('coordinateur.')->middleware(['auth', 'coordin
     Route::post('presences/enregistrer', [CoordinateurController::class, 'enregistrerPresences'])->name('presences.enregistrer');
 
     // Statistiques
-    Route::get('statistiques', [CoordinateurController::class, 'statistiques'])->name('statistiques');
+    Route::get('statistiques', [StatistiqueController::class, 'index'])->name('statistiques');
 
     // Justifications
     Route::get('justifications/{justification}', [JustificationController::class, 'show'])->name('justifications.show');
@@ -135,6 +156,11 @@ Route::prefix('coordinateur')->as('coordinateur.')->middleware(['auth', 'coordin
     // Nouvelle route pour le tableau de bord
     Route::get('dashboard', [CoordinateurController::class, 'dashboard'])->name('index');
     Route::get('emplois-semaine', [\App\Http\Controllers\CoordinateurController::class, 'emploisSemaine'])->name('emplois.semaine');
+
+    // Gestion des présences par le coordinateur
+    Route::get('presences-classe', [CoordinateurController::class, 'presencesClasse'])->name('presences.classe');
+    Route::post('presences/{presence}/modifier', [CoordinateurController::class, 'modifierPresence'])->name('presences.modifier');
+    Route::post('presences/{presence}/justifier', [CoordinateurController::class, 'justifierAbsenceCoordinateur'])->name('presences.justifier');
 });
 
 // Routes Enseignant
@@ -142,7 +168,7 @@ Route::prefix('enseignant')->middleware(['auth', 'enseignant'])->group(function 
     Route::get('/', [EnseignantController::class, 'dashboard'])->name('enseignant.dashboard');
     Route::get('presences', [EnseignantController::class, 'presences'])->name('enseignant.presences');
     Route::get('seances', [EnseignantController::class, 'seances'])->name('enseignant.seances');
-    Route::get('statistiques', [EnseignantController::class, 'statistiques'])->name('enseignant.statistiques');
+    Route::get('statistiques', [StatistiqueController::class, 'index'])->name('enseignant.statistiques');
     Route::get('emploi-du-temps', [EmploiDuTempsController::class, 'emploiDuTempsEnseignant'])->name('enseignant.emploi-du-temps');
     Route::get('planning-semaine', [EmploiDuTempsController::class, 'planningSemaine'])->name('enseignant.planning-semaine');
     Route::post('generer-seances', [EmploiDuTempsController::class, 'genererSeances'])->name('enseignant.generer-seances');
@@ -154,11 +180,25 @@ Route::prefix('enseignant')->middleware(['auth', 'enseignant'])->group(function 
 
 // Routes Étudiant
 Route::prefix('etudiant')->as('etudiant.')->middleware(['auth', 'etudiant'])->group(function () {
+    Route::get('dashboard', [App\Http\Controllers\EtudiantController::class, 'dashboard'])->name('dashboard');
+    Route::get('emploi-du-temps', [App\Http\Controllers\EtudiantController::class, 'emploiDuTemps'])->name('emploi-du-temps');
+    Route::get('emploi-du-temps/pdf', [App\Http\Controllers\EtudiantController::class, 'telechargerEmploiDuTempsPDF'])->name('emploi-du-temps.pdf');
     Route::get('absences', [EtudiantController::class, 'mesAbsences'])->name('absences');
-
-    Route::get('/etudiant/dashboard', [App\Http\Controllers\EtudiantController::class, 'dashboard'])->name('etudiant.dashboard');
     Route::get('statistiques', [StatistiqueController::class, 'index'])->name('statistiques');
     Route::get('statistiques-avancees', [StatistiqueController::class, 'statistiquesAvancees'])->name('statistiques-avancees');
+});
+
+// Routes Parent
+Route::prefix('parent')->as('parent.')->middleware(['auth', 'parent'])->group(function () {
+    Route::get('dashboard', [ParentController::class, 'dashboard'])->name('dashboard');
+    Route::get('enfants', [ParentController::class, 'enfants'])->name('enfants');
+    Route::get('absences', [ParentController::class, 'absencesEnfants'])->name('absences');
+    Route::get('statistiques', [StatistiqueController::class, 'index'])->name('statistiques');
+
+    // Redirection de la racine parent vers le dashboard
+    Route::get('/', function() {
+        return redirect()->route('parent.dashboard');
+    });
 });
 
 // Routes générales pour l'emploi du temps (Admin et Coordinateur)
@@ -227,6 +267,14 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/emplois/{emploi}/edit', [EmploiDuTempsController::class, 'edit'])->name('emplois.edit');
         Route::put('/emplois/{emploi}', [EmploiDuTempsController::class, 'update'])->name('emplois.update');
         Route::delete('/emplois/{emploi}', [EmploiDuTempsController::class, 'destroy'])->name('emplois.destroy');
+
+        // Routes pour les promotions
+        Route::get('/promotions', [AdminController::class, 'promotions'])->name('promotions');
+        Route::post('/promotions/effectuer', [AdminController::class, 'effectuerPromotions'])->name('promotions.effectuer');
+
+        // Routes pour la passation annuelle
+        Route::get('/passation-annuelle', [AdminController::class, 'passationAnnuelle'])->name('passation-annuelle');
+        Route::post('/passation-annuelle/effectuer', [AdminController::class, 'effectuerPassationAnnuelle'])->name('passation-annuelle.effectuer');
     });
 });
 
@@ -241,4 +289,9 @@ Route::get('/coordinateur/saisir-presences-workshop', [\App\Http\Controllers\Coo
 
 Route::get('coordinateur/seances/{seance}/presences', [\App\Http\Controllers\CoordinateurController::class, 'saisirPresenceSeance'])
     ->name('coordinateur.seances.presences')
+    ->middleware(['auth', 'coordinateur']);
+
+// Route pour créer une séance à partir d'un emploi du temps
+Route::post('coordinateur/emplois/{emploi}/creer-seance', [\App\Http\Controllers\CoordinateurController::class, 'creerSeanceFromEmploi'])
+    ->name('coordinateur.emplois.creer-seance')
     ->middleware(['auth', 'coordinateur']);

@@ -18,7 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
             'enseignant' => \App\Http\Middleware\EnseignantMiddleware::class,
             'coordinateur' => \App\Http\Middleware\CoordinateurMiddleware::class,
+            'coordinateur.classe' => \App\Http\Middleware\CoordinateurClasseMiddleware::class,
             'etudiant' => \App\Http\Middleware\EtudiantMiddleware::class,
+            'parent' => \App\Http\Middleware\ParentMiddleware::class,
         ]);
 
     })

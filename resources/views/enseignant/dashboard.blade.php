@@ -104,8 +104,8 @@
                     Voir toutes →
                 </a>
             </div>
-            
-            @if($seances->isEmpty())
+
+            @if($seancesFutures->isEmpty())
             <div class="text-center py-8">
                 <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
@@ -114,7 +114,7 @@
             </div>
             @else
             <div class="space-y-3">
-                @foreach($seances->take(5) as $seance)
+                @foreach($seancesFutures->take(5) as $seance)
                 <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
                     <div class="flex items-center space-x-3">
                         <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
@@ -143,31 +143,35 @@
                             $now = \Carbon\Carbon::now();
                             $canSaisir = auth()->user()->isEnseignant() && $seance->type === 'presentiel' && $dateDebut <= $now;
                         @endphp
-                        
+
                         @if($canSaisir)
-                            <a href="{{ route('seances.saisie', $seance->id) }}" 
+                            <a href="{{ route('seances.saisie', $seance->id) }}"
                                class="bg-blue-600 text-white text-xs px-3 py-1 rounded-lg hover:bg-blue-700 transition-colors">
                                 Saisir
                             </a>
                         @endif
-                        <a href="{{ route('seances.saisie', $seance->id) }}" 
-                           class="text-gray-400 hover:text-gray-600">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
-                            </svg>
-                        </a>
+
+                        {{-- Icône "Voir" seulement pour les séances qui ont commencé --}}
+                        @if($dateDebut <= $now)
+                            <a href="{{ route('seances.saisie', $seance->id) }}"
+                               class="text-gray-400 hover:text-gray-600">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                                </svg>
+                            </a>
+                        @endif
                     </div>
                 </div>
                 @endforeach
             </div>
             @endif
         </div>
-        
+
         <!-- Statistiques rapides -->
         <div class="bg-white rounded-lg shadow p-6">
             <h2 class="text-xl font-semibold mb-4">Taux de présence par classe</h2>
-            
+
             <div class="space-y-4">
                 @foreach($stats as $classe => $stat)
                 <div>
@@ -176,7 +180,7 @@
                         <p class="text-sm text-gray-600">{{ $stat['taux'] }}%</p>
                     </div>
                     <div class="w-full bg-gray-200 rounded-full h-2">
-                        <div class="bg-blue-600 h-2 rounded-full transition-all duration-300" 
+                        <div class="bg-blue-600 h-2 rounded-full transition-all duration-300"
                              style="width: {{ $stat['taux'] }}%"></div>
                     </div>
                     <p class="text-xs text-gray-500 mt-1">
@@ -201,14 +205,14 @@
     <!-- Alertes étudiants à risque -->
     <div class="bg-white rounded-lg shadow p-6">
         <h2 class="text-xl font-semibold mb-4">Étudiants à risque</h2>
-        
+
         @php
             $etudiantsRisque = [];
             $enseignant = auth()->user();
-            
+
             // Récupérer les séances de l'enseignant
             $seancesIds = $enseignant->seancesEnseignant()->pluck('id');
-            
+
             if ($seancesIds->isNotEmpty()) {
                 // Récupérer les étudiants avec leur taux de présence
                 $etudiants = \App\Models\User::where('role', 'etudiant')
@@ -219,12 +223,12 @@
                         $query->whereIn('seance_id', $seancesIds);
                     }, 'classe'])
                     ->get();
-                
+
                 foreach ($etudiants as $etudiant) {
                     $presences = $etudiant->presencesEtudiant->count();
                     $presents = $etudiant->presencesEtudiant->where('statut', 'present')->count();
                     $taux = $presences > 0 ? ($presents / $presences) * 100 : 100;
-                    
+
                     if ($taux < 40) {
                         $etudiantsRisque[] = [
                             'etudiant' => $etudiant,
@@ -235,7 +239,7 @@
                 }
             }
         @endphp
-        
+
         @if(count($etudiantsRisque) > 0)
         <div class="overflow-x-auto">
             <table class="min-w-full">
@@ -372,7 +376,7 @@
                                     @endif
                                 </div>
                             </div>
-                            
+
                             <div class="space-y-1">
                                 <div class="flex items-center text-xs text-gray-600">
                                     <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -398,15 +402,15 @@
                                 $heureDebut = \Carbon\Carbon::parse($emploi->heure_debut);
                                 $heureFin = \Carbon\Carbon::parse($emploi->heure_fin);
                                 $maintenant = \Carbon\Carbon::now();
-                                
-                                $peutSaisir = $dateCours->isToday() && 
+
+                                $peutSaisir = $dateCours->isToday() &&
                                              $maintenant->between($heureDebut->subMinutes(15), $heureFin->addMinutes(15)) &&
                                              $emploi->type === 'presentiel';
                             @endphp
 
                             @if($peutSaisir)
                             <div class="mt-3 pt-3 border-t border-gray-100">
-                                <a href="{{ route('seances.saisie', $emploi->id) }}" 
+                                <a href="{{ route('seances.saisie', $emploi->id) }}"
                                    class="w-full bg-blue-600 text-white text-xs px-3 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center">
                                     <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>

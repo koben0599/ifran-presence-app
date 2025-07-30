@@ -9,118 +9,109 @@ use Carbon\Carbon;
 
 class GenererSeancesFromEmploiDuTemps extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'seances:generer-from-emploi {--semaine= : Date de la semaine (format: Y-m-d)} {--force : Forcer la régénération}';
+    protected $signature = 'seances:generer {--classe_id= : ID de la classe spécifique} {--semaine= : Semaine spécifique (format: Y-m-d)}';
+    protected $description = 'Génère les séances à partir des emplois du temps pour la semaine courante';
 
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Génère les séances à partir des emplois du temps publiés';
-
-    /**
-     * Execute the console command.
-     */
     public function handle()
     {
-        $dateSemaine = $this->option('semaine') ? Carbon::parse($this->option('semaine')) : Carbon::now();
-        $force = $this->option('force');
-        
-        $debutSemaine = $dateSemaine->copy()->startOfWeek(Carbon::MONDAY);
-        $finSemaine = $dateSemaine->copy()->endOfWeek(Carbon::FRIDAY);
-        
-        $this->info("Génération des séances pour la semaine du {$debutSemaine->format('d/m/Y')} au {$finSemaine->format('d/m/Y')}");
-        
-        // Récupérer tous les emplois du temps publiés pour cette semaine
-        $emploisDuTemps = EmploiDuTemps::with(['module', 'classe', 'enseignant'])
-            ->where('est_publie', true)
-            ->where('est_actif', true)
-            ->where('date_debut_semaine', '<=', $finSemaine)
-            ->where('date_fin_semaine', '>=', $debutSemaine)
-            ->get();
-        
-        if ($emploisDuTemps->isEmpty()) {
-            $this->warn('Aucun emploi du temps publié trouvé pour cette semaine.');
-            return 0;
+        $classeId = $this->option('classe_id');
+        $semaine = $this->option('semaine');
+
+        // Déterminer la semaine cible
+        if ($semaine) {
+            $dateSemaine = Carbon::parse($semaine);
+        } else {
+            $dateSemaine = Carbon::now();
         }
-        
-        $this->info("Trouvé {$emploisDuTemps->count()} emploi(s) du temps à traiter.");
-        
+
+        $debutSemaine = $dateSemaine->copy()->startOfWeek(1); // Lundi
+        $finSemaine = $dateSemaine->copy()->endOfWeek(5); // Vendredi
+
+        $this->info("Génération des séances pour la semaine du {$debutSemaine->format('d/m/Y')} au {$finSemaine->format('d/m/Y')}");
+
+        // Récupérer les emplois du temps
+        $query = EmploiDuTemps::with(['classe', 'module', 'enseignant'])
+            ->where('est_actif', true)
+            ->where('est_publie', true); // MODIFICATION : Ajouter le filtre est_publie
+
+        if ($classeId) {
+            $query->where('classe_id', $classeId);
+        }
+
+        $emplois = $query->get();
+
+        if ($emplois->isEmpty()) {
+            $this->warn('Aucun emploi du temps actif trouvé.');
+            return;
+        }
+
         $seancesCreees = 0;
-        $seancesExistant = 0;
-        
-        foreach ($emploisDuTemps as $emploi) {
-            // Calculer la date du cours selon le jour de la semaine
-            $dateCours = $debutSemaine->copy();
-            switch ($emploi->jour_semaine) {
+        $seancesExistentes = 0;
+
+        foreach ($emplois as $emploi) {
+            $this->info("Traitement de l'emploi: {$emploi->module->nom} - {$emploi->classe->nom} - {$emploi->type}");
+
+            // Déterminer la date de la séance selon le jour de la semaine
+            $jourSemaine = strtolower($emploi->jour_semaine);
+            $dateSeance = $debutSemaine->copy();
+
+            switch ($jourSemaine) {
                 case 'lundi':
-                    $dateCours->addDays(0);
+                    $dateSeance->addDays(0);
                     break;
                 case 'mardi':
-                    $dateCours->addDays(1);
+                    $dateSeance->addDays(1);
                     break;
                 case 'mercredi':
-                    $dateCours->addDays(2);
+                    $dateSeance->addDays(2);
                     break;
                 case 'jeudi':
-                    $dateCours->addDays(3);
+                    $dateSeance->addDays(3);
                     break;
                 case 'vendredi':
-                    $dateCours->addDays(4);
+                    $dateSeance->addDays(4);
                     break;
                 default:
-                    continue 2; // Passer au suivant si jour invalide
+                    $this->warn("Jour de semaine non reconnu: {$emploi->jour_semaine}");
+                    continue 2;
             }
-            
-            // Vérifier si une séance existe déjà pour cette combinaison
-            $seanceExistante = Seance::where('module_id', $emploi->module_id)
-                ->where('classe_id', $emploi->classe_id)
+
+            // Vérifier si la séance existe déjà
+            $seanceExistante = Seance::where('classe_id', $emploi->classe_id)
+                ->where('module_id', $emploi->module_id)
                 ->where('enseignant_id', $emploi->enseignant_id)
-                ->where('date_debut', $dateCours->format('Y-m-d') . ' ' . $emploi->heure_debut)
+                ->whereDate('date_debut', $dateSeance->format('Y-m-d'))
+                ->whereTime('date_debut', $emploi->heure_debut)
                 ->first();
-            
-            if ($seanceExistante && !$force) {
-                $seancesExistant++;
-                $this->line("Séance existante pour {$emploi->module->nom} - {$emploi->classe->nom} le {$dateCours->format('d/m/Y')} à {$emploi->heure_debut}");
+
+            if ($seanceExistante) {
+                $this->line("  ✓ Séance existante pour {$dateSeance->format('d/m/Y')} {$emploi->heure_debut}");
+                $seancesExistentes++;
                 continue;
             }
-            
-            // Créer la séance
-            $dateDebut = Carbon::parse($dateCours->format('Y-m-d') . ' ' . $emploi->heure_debut);
-            $dateFin = Carbon::parse($dateCours->format('Y-m-d') . ' ' . $emploi->heure_fin);
-            
-            $seanceData = [
-                'module_id' => $emploi->module_id,
+
+            // Créer la nouvelle séance
+            $dateDebut = $dateSeance->copy()->setTimeFromTimeString($emploi->heure_debut);
+            $dateFin = $dateSeance->copy()->setTimeFromTimeString($emploi->heure_fin);
+
+            $seance = Seance::create([
                 'classe_id' => $emploi->classe_id,
+                'module_id' => $emploi->module_id,
                 'enseignant_id' => $emploi->enseignant_id,
                 'date_debut' => $dateDebut,
                 'date_fin' => $dateFin,
-                'type' => $emploi->type,
                 'salle' => $emploi->salle,
-                'statut' => 'planifie',
-                'emploi_du_temps_id' => $emploi->id,
-            ];
-            
-            if ($seanceExistante && $force) {
-                $seanceExistante->update($seanceData);
-                $this->line("Séance mise à jour pour {$emploi->module->nom} - {$emploi->classe->nom} le {$dateCours->format('d/m/Y')} à {$emploi->heure_debut}");
-            } else {
-                Seance::create($seanceData);
-                $this->line("Séance créée pour {$emploi->module->nom} - {$emploi->classe->nom} le {$dateCours->format('d/m/Y')} à {$emploi->heure_debut}");
-            }
-            
+                'type' => $emploi->type,
+                'etat' => 'normale'
+            ]);
+
+            $this->line("  ✓ Séance créée pour {$dateSeance->format('d/m/Y')} {$emploi->heure_debut} - {$emploi->heure_fin}");
             $seancesCreees++;
         }
-        
-        $this->info("Génération terminée !");
-        $this->info("- {$seancesCreees} séance(s) créée(s)/mise(s) à jour");
-        $this->info("- {$seancesExistant} séance(s) existante(s) ignorée(s)");
-        
-        return 0;
+
+        $this->info("\nRésumé:");
+        $this->info("- Séances créées: {$seancesCreees}");
+        $this->info("- Séances existantes: {$seancesExistentes}");
+        $this->info("- Total traité: " . ($seancesCreees + $seancesExistentes));
     }
 }

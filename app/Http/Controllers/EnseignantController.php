@@ -53,10 +53,17 @@ class EnseignantController extends Controller
             ];
         }
 
-        // Récupérer toutes les séances de l'enseignant
+        // Récupérer toutes les séances de l'enseignant pour les statistiques
         $seances = $enseignant->seancesEnseignant()
             ->with(['module', 'classe'])
             ->orderBy('date_debut')
+            ->get();
+
+        // Récupérer les séances futures pour la section "Mes prochaines séances"
+        $seancesFutures = $enseignant->seancesEnseignant()
+            ->with(['module', 'classe'])
+            ->where('date_debut', '>=', now())
+            ->orderBy('date_debut', 'asc')
             ->get();
 
         // Statistiques de présence par classe
@@ -77,7 +84,7 @@ class EnseignantController extends Controller
             ];
         }
 
-        return view('enseignant.dashboard', compact('seancesParClasse', 'classes', 'seances', 'stats'));
+        return view('enseignant.dashboard', compact('seancesParClasse', 'classes', 'seances', 'seancesFutures', 'stats'));
     }
 
     public function presences(Request $request)
@@ -200,31 +207,40 @@ class EnseignantController extends Controller
     public function saisirPresence(Seance $seance)
     {
         $user = auth()->user();
+
+        // Charger la séance avec la classe et ses étudiants
+        $seance->load(['classe.etudiants', 'module', 'enseignant']);
+
         $etudiants = collect();
-        $classeDebug = null;
-        $etudiantsPivotDebug = null;
-        $etudiantsFallbackDebug = null;
         if ($seance->classe) {
-            $classeDebug = $seance->classe;
-            $etudiants = $seance->classe->etudiants;
-            $etudiantsPivotDebug = $etudiants;
-            // Fallback si la table pivot est vide mais le champ classe_id est utilisé
+            // Utiliser la relation many-to-many pour récupérer tous les étudiants
+            $etudiants = $seance->classe->etudiants()->where('role', 'etudiant')->get();
+
+            // Debug pour diagnostiquer le problème
+            \Log::info('DEBUG SAISIE PRESENCE', [
+                'seance_id' => $seance->id,
+                'classe_id' => $seance->classe->id,
+                'classe_nom' => $seance->classe->nom,
+                'etudiants_count' => $etudiants->count(),
+                'etudiants_ids' => $etudiants->pluck('id')->toArray(),
+                'classe_etudiants_relation' => $seance->classe->etudiants->count(),
+            ]);
+
+            // Si aucun étudiant trouvé via la relation, essayer via classe_id
             if ($etudiants->isEmpty()) {
                 $etudiants = \App\Models\User::where('role', 'etudiant')
                     ->where('classe_id', $seance->classe->id)
                     ->get();
-                $etudiantsFallbackDebug = $etudiants;
+
+                \Log::info('DEBUG SAISIE PRESENCE - Fallback', [
+                    'etudiants_via_classe_id_count' => $etudiants->count(),
+                ]);
             }
         }
-        \Log::info('DEBUG SAISIE PRESENCE', [
-            'seance_id' => $seance->id,
-            'classe' => $classeDebug,
-            'etudiants_pivot' => $etudiantsPivotDebug,
-            'etudiants_fallback' => $etudiantsFallbackDebug,
-            'etudiants_final' => $etudiants,
-        ]);
+
         $modifiable = true;
         $message = null;
+
         // Restriction de période de saisie/modification (2 semaines avant et après aujourd'hui)
         $now = now();
         $debutPeriode = $now->copy()->subWeeks(2);
@@ -233,6 +249,7 @@ class EnseignantController extends Controller
             $modifiable = false;
             $message = "La période de saisie/modification des présences pour cette séance est dépassée.";
         }
+
         if (
             $user->id !== $seance->enseignant_id
             && !$user->hasRole('admin')
@@ -241,6 +258,7 @@ class EnseignantController extends Controller
             $modifiable = false;
             $message = "Vous n'êtes pas autorisé à saisir les présences pour ce cours.";
         }
+
         return view('enseignant.saisie-presences', compact('seance', 'etudiants', 'modifiable', 'message'));
     }
 

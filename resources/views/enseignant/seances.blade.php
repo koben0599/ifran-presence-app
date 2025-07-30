@@ -4,8 +4,8 @@
 <div class="container mx-auto px-4 py-8">
     <!-- En-tête -->
     <div class="mb-8">
-                <h1 class="text-3xl font-bold text-gray-900">Mes Séances</h1>
-                <p class="text-gray-600 mt-2">Gérez vos cours et saisissez les présences</p>
+        <h1 class="text-3xl font-bold text-gray-900">Mes Séances</h1>
+        <p class="text-gray-600 mt-2">Gérez vos cours et saisissez les présences</p>
     </div>
 
     <!-- Séances à venir -->
@@ -74,4 +74,4 @@
     }
 }
 </style>
-@endsection 
+@endsection

@@ -18,6 +18,7 @@ class User extends Authenticatable
         'role',
         'photo',
         'classe_id',
+        'annee_promotion',
     ];
 
     protected $hidden = [
@@ -40,6 +41,11 @@ class User extends Authenticatable
     }
 
     public function presencesEtudiant()
+    {
+        return $this->hasMany(Presence::class, 'etudiant_id');
+    }
+
+    public function presences()
     {
         return $this->hasMany(Presence::class, 'etudiant_id');
     }
@@ -68,7 +74,23 @@ class User extends Authenticatable
 
     public function classes(): BelongsToMany
     {
-        return $this->belongsToMany(Classe::class, 'classe_user', 'user_id', 'classe_id');
+        return $this->belongsToMany(Classe::class, 'classe_user', 'user_id', 'classe_id')
+                    ->withPivot('annee_scolaire_id');
+    }
+
+    /**
+     * Obtenir les classes pour une année scolaire spécifique
+     */
+    public function classesForAnneeScolaire($anneeScolaireId = null)
+    {
+        $query = $this->belongsToMany(Classe::class, 'classe_user', 'user_id', 'classe_id')
+                      ->withPivot('annee_scolaire_id');
+
+        if ($anneeScolaireId) {
+            $query->wherePivot('annee_scolaire_id', $anneeScolaireId);
+        }
+
+        return $query;
     }
 
     // Méthodes pour vérifier les rôles
@@ -114,7 +136,8 @@ class User extends Authenticatable
     public function getProfilePhotoUrlAttribute()
     {
         if ($this->photo && file_exists(storage_path('app/public/' . $this->photo))) {
-            return asset('storage/' . $this->photo);
+            // Forcer l'URL locale pour le développement
+            return "http://127.0.0.1:8000/storage/" . $this->photo;
         }
 
         $initials = $this->initials;

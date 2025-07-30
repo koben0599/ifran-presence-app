@@ -145,7 +145,7 @@
                         });
                     }
                 @endphp
-                @forelse($filteredSeances->sortByDesc('date_debut')->filter(function($s) { return in_array($s->type, ['elearning', 'workshop']); }) as $seance)
+                @forelse($filteredSeances->sortByDesc('date_debut') as $seance)
                     @php
                         $now = \Carbon\Carbon::now();
                         $debut = \Carbon\Carbon::parse($seance->date_debut);
@@ -206,6 +206,8 @@
                                 <a href="{{ route('coordinateur.seances.presences', $seance) }}" class="inline-block bg-gray-200 hover:bg-gray-300 text-gray-800 px-2 py-1 rounded text-xs md:text-sm mb-1 transition-all duration-200 hover:scale-105">Voir</a>
                             @elseif($saisiePossible && $canSaisir)
                                 <a href="{{ route('coordinateur.seances.presences', $seance) }}" class="inline-block bg-blue-500 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs md:text-sm mr-1 mb-1 shadow-md transform transition-all duration-200 hover:scale-105 focus:scale-105 focus:ring-2 focus:ring-blue-300">Saisir présence</a>
+                            @elseif($seance->type === 'presentiel')
+                                <span class="inline-block px-2 py-1 rounded-full bg-gray-100 text-gray-500 text-xs font-semibold">Saisie réservée à l’enseignant</span>
                             @elseif($expirée)
                                 <span class="inline-block px-2 py-1 rounded-full bg-gray-200 text-gray-500 text-xs font-semibold">Saisie expirée</span>
                             @endif

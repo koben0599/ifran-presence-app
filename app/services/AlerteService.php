@@ -86,31 +86,36 @@ class AlerteService
      */
     public function getAlertesGlobales(): array
     {
-        $alertes = [];
+        try {
+            $alertes = [];
 
-        // Étudiants avec taux de présence < 60%
-        $etudiantsFaibleTaux = $this->getEtudiantsFaibleTaux();
-        if (!empty($etudiantsFaibleTaux)) {
-            $alertes[] = [
-                'type' => 'etudiants_faible_taux',
-                'niveau' => 'danger',
-                'message' => count($etudiantsFaibleTaux) . ' étudiant(s) avec un taux de présence < 60%',
-                'etudiants' => $etudiantsFaibleTaux
-            ];
+            // Étudiants avec taux de présence < 60%
+            $etudiantsFaibleTaux = $this->getEtudiantsFaibleTaux();
+            if ($etudiantsFaibleTaux && $etudiantsFaibleTaux->count() > 0) {
+                $alertes[] = [
+                    'type' => 'etudiants_faible_taux',
+                    'niveau' => 'danger',
+                    'message' => $etudiantsFaibleTaux->count() . ' étudiant(s) avec un taux de présence < 60%',
+                    'etudiants' => $etudiantsFaibleTaux
+                ];
+            }
+
+            // Classes avec taux de présence < 70%
+            $classesFaibleTaux = $this->getClassesFaibleTaux();
+            if ($classesFaibleTaux && $classesFaibleTaux->count() > 0) {
+                $alertes[] = [
+                    'type' => 'classes_faible_taux',
+                    'niveau' => 'warning',
+                    'message' => $classesFaibleTaux->count() . ' classe(s) avec un taux de présence < 70%',
+                    'classes' => $classesFaibleTaux
+                ];
+            }
+
+            return $alertes;
+        } catch (\Exception $e) {
+            \Log::error('Erreur lors de la récupération des alertes globales: ' . $e->getMessage());
+            return [];
         }
-
-        // Classes avec taux de présence < 70%
-        $classesFaibleTaux = $this->getClassesFaibleTaux();
-        if (!empty($classesFaibleTaux)) {
-            $alertes[] = [
-                'type' => 'classes_faible_taux',
-                'niveau' => 'warning',
-                'message' => count($classesFaibleTaux) . ' classe(s) avec un taux de présence < 70%',
-                'classes' => $classesFaibleTaux
-            ];
-        }
-
-        return $alertes;
     }
 
     /**
@@ -149,7 +154,7 @@ class AlerteService
     /**
      * Calculer le taux de présence d'un étudiant
      */
-    private function calculerTauxPresenceEtudiant(int $etudiantId): float
+    public function calculerTauxPresenceEtudiant(int $etudiantId): float
     {
         $totalPresences = Presence::where('etudiant_id', $etudiantId)->count();
         $presents = Presence::where('etudiant_id', $etudiantId)
@@ -177,12 +182,17 @@ class AlerteService
      */
     private function getEtudiantsFaibleTaux(): Collection
     {
-        $etudiants = User::where('role', 'etudiant')->get();
-        
-        return $etudiants->filter(function($etudiant) {
-            $taux = $this->calculerTauxPresenceEtudiant($etudiant->id);
-            return $taux < 60;
-        });
+        try {
+            $etudiants = User::where('role', 'etudiant')->get();
+
+            return $etudiants->filter(function($etudiant) {
+                $taux = $this->calculerTauxPresenceEtudiant($etudiant->id);
+                return $taux < 60;
+            });
+        } catch (\Exception $e) {
+            \Log::warning('Erreur lors du calcul des étudiants à faible taux: ' . $e->getMessage());
+            return collect();
+        }
     }
 
     /**
@@ -190,10 +200,31 @@ class AlerteService
      */
     private function getClassesFaibleTaux(): Collection
     {
-        $classes = \App\Models\Classe::all();
-        
-        return $classes->filter(function($classe) {
-            return $classe->taux_presence < 70;
-        });
+        try {
+            $classes = \App\Models\Classe::all();
+
+            return $classes->filter(function($classe) {
+                // Calculer le taux de présence moyen de la classe
+                $etudiants = $classe->etudiants;
+                if ($etudiants->isEmpty()) {
+                    return false; // Pas d'étudiants dans la classe
+                }
+
+                $totalTaux = 0;
+                $count = 0;
+
+                foreach ($etudiants as $etudiant) {
+                    $taux = $this->calculerTauxPresenceEtudiant($etudiant->id);
+                    $totalTaux += $taux;
+                    $count++;
+                }
+
+                $tauxMoyen = $count > 0 ? $totalTaux / $count : 0;
+                return $tauxMoyen < 70;
+            });
+        } catch (\Exception $e) {
+            \Log::warning('Erreur lors du calcul des classes à faible taux: ' . $e->getMessage());
+            return collect();
+        }
     }
-} 
+}

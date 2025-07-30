@@ -5,10 +5,27 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\Presence;
 
 class Classe extends Model
 {
-    protected $fillable = ['id', 'nom'];
+    protected $fillable = ['id', 'nom', 'annee_scolaire_id'];
+
+    /**
+     * Règles de validation pour la création/mise à jour
+     */
+    public static function rules($id = null)
+    {
+        $uniqueRule = 'unique:classes,nom';
+        if ($id) {
+            $uniqueRule .= ',' . $id;
+        }
+
+        return [
+            'nom' => 'required|string|max:255|' . $uniqueRule,
+            'annee_scolaire_id' => 'nullable|exists:annees_scolaires,id'
+        ];
+    }
 
     /**
      * Relation avec les étudiants inscrits dans la classe
@@ -17,7 +34,7 @@ class Classe extends Model
     {
         return $this->belongsToMany(User::class, 'classe_user')
                     ->where('users.role', 'etudiant');
-    }         
+    }
 
 
     /**
@@ -43,6 +60,14 @@ class Classe extends Model
     public function emploisDuTemps(): HasMany
     {
         return $this->hasMany(EmploiDuTemps::class);
+    }
+
+    /**
+     * Relation avec l'année scolaire
+     */
+    public function anneeScolaire()
+    {
+        return $this->belongsTo(AnneeScolaire::class);
     }
 
     /**

@@ -5,7 +5,7 @@
     <h2 class="text-2xl font-bold text-blue-700 mb-4">Mes enfants</h2>
     @foreach($enfants as $enfant)
         <div class="mb-6 p-4 bg-white rounded shadow">
-            <h3 class="text-lg font-semibold mb-2">{{ $enfant->prenom }} {{ $enfant->nom }} (Classe : {{ $enfant->classe->nom ?? '-' }})</h3>
+            <h3 class="text-lg font-semibold mb-2">{{ $enfant->prenom }} {{ $enfant->nom }} (Classe : {{ $enfant->classes->first()?->nom ?? '-' }})</h3>
             <table class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
@@ -35,4 +35,4 @@
         </div>
     @endforeach
 </div>
-@endsection 
+@endsection

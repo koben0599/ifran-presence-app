@@ -1,162 +1,208 @@
-// IFran Presence - Schéma de Base de Données
-// Généré automatiquement à partir des migrations Laravel
+// Système de Gestion de Présence IFRAN - Schéma de Base de Données
+// Développeur: Kobenan Kouame Anani
+// Date: Juillet 2025
 
 Table users {
-  id bigint [pk]
-  nom varchar
-  prenom varchar
-  email varchar [unique]
+  id integer [primary key, increment]
+  name varchar(255) [not null]
+  email varchar(255) [unique, not null]
+  password varchar(255) [not null]
+  role enum('admin', 'coordinateur', 'enseignant', 'etudiant', 'parent') [not null]
+  remember_token varchar(100) [null]
   email_verified_at timestamp [null]
-  password varchar
-  role enum('admin', 'enseignant', 'coordinateur', 'etudiant', 'parent') [default: 'etudiant']
-  photo varchar [null]
-  classe_id bigint [null]
-  remember_token varchar [null]
-  created_at timestamp
-  updated_at timestamp
-}
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
 
-Table classes {
-  id bigint [pk]
-  nom varchar
-  coordinateur_id bigint [null]
-  created_at timestamp
-  updated_at timestamp
-}
-
-Table modules {
-  id bigint [pk]
-  nom varchar
-  code varchar [unique]
-  description text [null]
-  created_at timestamp
-  updated_at timestamp
-}
-
-Table seances {
-  id bigint [pk]
-  module_id bigint
-  classe_id bigint
-  enseignant_id bigint [null]
-  date_debut datetime
-  date_fin datetime
-  type enum('presentiel', 'elearning', 'workshop')
-  salle varchar [null]
-  created_at timestamp
-  updated_at timestamp
-}
-
-Table presences {
-  id bigint [pk]
-  etudiant_id bigint
-  seance_id bigint
-  statut enum('present', 'retard', 'absent')
-  justifie boolean [default: false]
-  created_at timestamp
-  updated_at timestamp
-}
-
-Table justifications {
-  id bigint [pk]
-  presence_id bigint
-  coordinateur_id bigint
-  raison varchar
-  fichier_justificatif varchar [null]
-  created_at timestamp
-  updated_at timestamp
-}
-
-Table emploi_du_temps {
-  id bigint [pk]
-  jour_semaine varchar
-  heure_debut time
-  heure_fin time
-  module_id bigint
-  classe_id bigint
-  enseignant_id bigint [null]
-  type varchar [null]
-  salle varchar [null]
-  est_actif boolean [default: true]
-  created_at timestamp
-  updated_at timestamp
-}
-
-Table notifications {
-  id bigint [pk]
-  user_id bigint
-  titre varchar
-  message text
-  type varchar [default: 'info']
-  action_url varchar [null]
-  action_text varchar [null]
-  lu boolean [default: false]
-  lu_at timestamp [null]
-  created_at timestamp
-  updated_at timestamp
-}
-
-Table classe_user {
-  user_id bigint
-  classe_id bigint
-  
   indexes {
-    (user_id, classe_id) [pk]
+    email
+    role
   }
 }
 
-Table password_reset_tokens {
-  email varchar [pk]
-  token varchar
-  created_at timestamp [null]
+Table classes {
+  id integer [primary key, increment]
+  nom varchar(255) [unique, not null]
+  annee_scolaire_id integer [null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+
+  indexes {
+    nom
+    annee_scolaire_id
+  }
 }
 
-Table sessions {
-  id varchar [pk]
-  user_id bigint [null]
-  ip_address varchar(45) [null]
-  user_agent text [null]
-  payload longtext
-  last_activity integer
+Table modules {
+  id integer [primary key, increment]
+  nom varchar(255) [not null]
+  description text [null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+
+  indexes {
+    nom
+  }
 }
 
-Table cache {
-  key varchar [pk]
-  value longtext
-  expiration integer
+Table classe_user {
+  classe_id integer [not null]
+  user_id integer [not null]
+  annee_scolaire_id integer [null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+
+  indexes {
+    (classe_id, user_id) [pk]
+    classe_id
+    user_id
+  }
 }
 
-// Relations entre les tables
+Table emploi_du_temps {
+  id integer [primary key, increment]
+  module_id integer [not null]
+  classe_id integer [not null]
+  enseignant_id integer [not null]
+  jour_semaine enum('lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi') [not null]
+  heure_debut time [not null]
+  heure_fin time [not null]
+  type enum('presentiel', 'elearning', 'workshop') [not null]
+  salle varchar(255) [null]
+  est_publie boolean [default: false]
+  est_actif boolean [default: true]
+  date_debut_semaine date [not null]
+  date_fin_semaine date [not null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
 
-Ref: users.classe_id > classes.id [delete: set null]
-Ref: classes.coordinateur_id > users.id [delete: set null]
+  indexes {
+    module_id
+    classe_id
+    enseignant_id
+    jour_semaine
+    date_debut_semaine
+    (classe_id, date_debut_semaine)
+  }
+}
 
-Ref: seances.module_id > modules.id [delete: cascade]
-Ref: seances.classe_id > classes.id [delete: cascade]
-Ref: seances.enseignant_id > users.id [delete: set null]
+Table seances {
+  id integer [primary key, increment]
+  module_id integer [not null]
+  classe_id integer [not null]
+  enseignant_id integer [not null]
+  date_debut datetime [not null]
+  date_fin datetime [not null]
+  type enum('presentiel', 'elearning', 'workshop') [not null]
+  salle varchar(255) [null]
+  etat enum('planifie', 'normale', 'annulee', 'reportee') [default: 'planifie']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
 
-Ref: presences.etudiant_id > users.id [delete: cascade]
-Ref: presences.seance_id > seances.id [delete: cascade]
+  indexes {
+    module_id
+    classe_id
+    enseignant_id
+    date_debut
+    etat
+    (classe_id, date_debut)
+  }
+}
 
-Ref: justifications.presence_id > presences.id [delete: cascade]
-Ref: justifications.coordinateur_id > users.id [delete: cascade]
+Table presences {
+  id integer [primary key, increment]
+  seance_id integer [not null]
+  etudiant_id integer [not null]
+  statut enum('present', 'absent', 'retard', 'justifie') [not null]
+  commentaire text [null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
 
-Ref: emploi_du_temps.module_id > modules.id [delete: cascade]
-Ref: emploi_du_temps.classe_id > classes.id [delete: cascade]
-Ref: emploi_du_temps.enseignant_id > users.id [delete: set null]
+  indexes {
+    seance_id
+    etudiant_id
+    statut
+    (seance_id, etudiant_id) [unique]
+  }
+}
 
-Ref: notifications.user_id > users.id [delete: cascade]
+Table justifications {
+  id integer [primary key, increment]
+  presence_id integer [unique, not null]
+  raison varchar(255) [not null]
+  commentaire text [null]
+  statut enum('en_attente', 'approuvee', 'refusee') [default: 'en_attente']
+  approuve_par integer [null]
+  date_approbation timestamp [null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
 
-Ref: classe_user.user_id > users.id [delete: cascade]
-Ref: classe_user.classe_id > classes.id [delete: cascade]
+  indexes {
+    presence_id
+    statut
+    approuve_par
+  }
+}
 
-Ref: sessions.user_id > users.id [delete: cascade]
+Table annees_scolaires {
+  id integer [primary key, increment]
+  nom varchar(255) [not null]
+  date_debut date [not null]
+  date_fin date [not null]
+  est_active boolean [default: false]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
 
-// Index pour optimiser les performances
-Indexes {
-  presences: (etudiant_id, statut)
-  presences: created_at
-  notifications: (user_id, lu)
-  notifications: created_at
-  sessions: user_id
-  sessions: last_activity
-} 
+  indexes {
+    nom
+    est_active
+  }
+}
+
+Table parent_etudiant {
+  parent_id integer [not null]
+  etudiant_id integer [not null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+
+  indexes {
+    (parent_id, etudiant_id) [pk]
+    parent_id
+    etudiant_id
+  }
+}
+
+Table notifications {
+  id integer [primary key, increment]
+  user_id integer [not null]
+  titre varchar(255) [not null]
+  message text [not null]
+  type enum('info', 'success', 'warning', 'error') [default: 'info']
+  lu boolean [default: false]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+
+  indexes {
+    user_id
+    lu
+    created_at
+  }
+}
+
+// Relations
+Ref: users.id < classe_user.user_id
+Ref: classes.id < classe_user.classe_id
+Ref: users.id < emploi_du_temps.enseignant_id
+Ref: modules.id < emploi_du_temps.module_id
+Ref: classes.id < emploi_du_temps.classe_id
+Ref: users.id < seances.enseignant_id
+Ref: modules.id < seances.module_id
+Ref: classes.id < seances.classe_id
+Ref: users.id < presences.etudiant_id
+Ref: seances.id < presences.seance_id
+Ref: presences.id < justifications.presence_id
+Ref: users.id < justifications.approuve_par
+Ref: annees_scolaires.id < classes.annee_scolaire_id
+Ref: annees_scolaires.id < classe_user.annee_scolaire_id
+Ref: users.id < parent_etudiant.parent_id
+Ref: users.id < parent_etudiant.etudiant_id
+Ref: users.id < notifications.user_id

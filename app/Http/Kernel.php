@@ -48,7 +48,8 @@ class Kernel extends HttpKernel
         'admin' => \App\Http\Middleware\AdminMiddleware::class,
         'enseignant' => \App\Http\Middleware\EnseignantMiddleware::class,
         'coordinateur' => \App\Http\Middleware\CoordinateurMiddleware::class,
+        'coordinateur.classe' => \App\Http\Middleware\CoordinateurClasseMiddleware::class,
         'etudiant' => \App\Http\Middleware\EtudiantMiddleware::class,
         'role' => \App\Http\Middleware\RoleMiddleware::class,
     ];
-} 
+}

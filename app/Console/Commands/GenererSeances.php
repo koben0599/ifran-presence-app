@@ -39,12 +39,11 @@ class GenererSeances extends Command
 
         $this->info("Génération des séances pour la semaine du {$lundi->format('d/m/Y')} au {$vendredi->format('d/m/Y')}");
 
-        // Récupérer tous les emplois du temps actifs ET publiés pour la semaine sélectionnée
+        // Récupérer TOUS les emplois du temps actifs ET publiés
+        // Peu importe leur date de semaine, pour conserver les cours assignés par les coordinateurs
         $emploisDuTemps = EmploiDuTemps::with(['module', 'enseignant', 'classe'])
             ->where('est_actif', true)
             ->where('est_publie', true)
-            ->whereDate('date_debut_semaine', $lundi)
-            ->whereDate('date_fin_semaine', $dimanche)
             ->get();
 
         $this->info("\n--- Debug emplois du temps trouvés ---");
@@ -62,6 +61,7 @@ class GenererSeances extends Command
 
         $seancesCreees = 0;
         $seancesExistant = 0;
+        $emploisApplicables = 0;
 
         // Parcourir chaque jour de la semaine (lundi à vendredi)
         for ($jour = 0; $jour < 5; $jour++) {
@@ -74,6 +74,28 @@ class GenererSeances extends Command
             $emploisJour = $emploisDuTemps->where('jour_semaine', $jourSemaine);
 
             foreach ($emploisJour as $emploi) {
+                // VÉRIFICATION IMPORTANTE : Vérifier si l'emploi du temps est applicable à cette semaine
+                $emploiDebut = Carbon::parse($emploi->date_debut_semaine);
+                $emploiFin = Carbon::parse($emploi->date_fin_semaine);
+
+                // L'emploi est applicable si :
+                // 1. La semaine sélectionnée est dans la période de l'emploi du temps
+                // 2. OU si l'emploi n'a pas de période spécifique (emploi récurrent)
+                $estApplicable = false;
+
+                // Vérifier si la semaine sélectionnée est dans la période de l'emploi
+                if ($lundi >= $emploiDebut && $lundi <= $emploiFin) {
+                    $estApplicable = true;
+                }
+
+                // Si l'emploi n'est pas applicable, on le saute
+                if (!$estApplicable) {
+                    $this->line("  - Emploi non applicable : {$emploi->module->nom} ({$emploi->classe->nom}) - Période: {$emploiDebut->format('d/m/Y')} au {$emploiFin->format('d/m/Y')}");
+                    continue;
+                }
+
+                $emploisApplicables++;
+
                 // Vérifier si une séance existe déjà pour cette date et cet emploi
                 $seanceExistante = Seance::where('module_id', $emploi->module_id)
                     ->where('enseignant_id', $emploi->enseignant_id)
@@ -115,6 +137,7 @@ class GenererSeances extends Command
         }
 
         $this->info("\nRésumé :");
+        $this->info("- Emplois du temps applicables : {$emploisApplicables}");
         $this->info("- Séances créées/mises à jour : {$seancesCreees}");
         $this->info("- Séances existantes (ignorées) : {$seancesExistant}");
 

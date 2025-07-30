@@ -27,6 +27,15 @@
                 @include('admin.emplois._semaine_selector')
             </div>
             <div class="flex items-center space-x-4">
+                <form action="{{ route('emplois.generer-seances') }}" method="POST" class="inline">
+                    @csrf
+                    <button type="submit" class="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                        Générer les séances
+                    </button>
+                </form>
                 <a href="{{ route('admin.emplois.create', array_filter([
                     'date_debut_semaine' => $semaineDebut ? \Carbon\Carbon::parse($semaineDebut)->format('Y-m-d') : null,
                     'date_fin_semaine' => $semaineFin ? \Carbon\Carbon::parse($semaineFin)->format('Y-m-d') : null,
@@ -48,14 +57,34 @@
             <div class="bg-gradient-to-br from-blue-100 to-indigo-100 rounded-xl shadow p-4 flex flex-col items-center">
                 <div class="text-lg font-bold text-indigo-800 mb-1 capitalize">{{ $jour }}</div>
                 @php
-                    $nbCours = collect($emploisParClasse)
+                    // Compter les emplois du temps planifiés pour ce jour
+                    $nbEmplois = collect($emploisParClasse)
                         ->flatMap(function($data) use ($jour) {
                             return $data['emplois']->get($jour, collect());
                         })
                         ->count();
+
+                    // Essayer de compter les séances générées aussi
+                    $jourMapping = [
+                        'lundi' => 1,
+                        'mardi' => 2,
+                        'mercredi' => 3,
+                        'jeudi' => 4,
+                        'vendredi' => 5
+                    ];
+
+                    $jourNum = $jourMapping[$jour];
+                    $dateJour = \Carbon\Carbon::parse($semaineDebut)->addDays($jourNum - 1);
+
+                    $nbSeances = \App\Models\Seance::where('date_debut', '>=', $dateJour->startOfDay())
+                        ->where('date_debut', '<', $dateJour->endOfDay())
+                        ->count();
+
+                    // Afficher les séances si elles existent, sinon les emplois planifiés
+                    $nbAfficher = $nbSeances > 0 ? $nbSeances : $nbEmplois;
                 @endphp
-                <div class="text-3xl font-extrabold text-indigo-700">{{ $nbCours }}</div>
-                <div class="text-xs text-gray-500">créneau{{ $nbCours > 1 ? 'x' : '' }}</div>
+                <div class="text-3xl font-extrabold text-indigo-700">{{ $nbAfficher }}</div>
+                <div class="text-xs text-gray-500">séance{{ $nbAfficher > 1 ? 's' : '' }}</div>
             </div>
         @endforeach
     </div>
@@ -80,10 +109,19 @@
         </div>
     </div>
     <script>
-        // Forcer le rafraîchissement de la page après 3 secondes pour afficher le nouveau cours
+        // Forcer le rafraîchissement de la page après 2 secondes pour afficher le nouveau cours
         setTimeout(function() {
             window.location.reload();
-        }, 3000);
+        }, 2000);
+    </script>
+    @endif
+
+    @if(session('refresh'))
+    <script>
+        // Rafraîchissement immédiat si demandé
+        setTimeout(function() {
+            window.location.reload();
+        }, 1000);
     </script>
     @endif
 
@@ -204,56 +242,131 @@
 <!-- Historique des emplois du temps publiés par classe -->
 <div class="container mx-auto px-4 py-8 mt-12">
     <h2 class="text-2xl font-bold text-indigo-900 mb-6">Historique des emplois du temps publiés</h2>
-    @foreach($classes as $classe)
-        <div class="mb-10">
-            <h3 class="text-xl font-semibold text-blue-700 mb-2">{{ $classe->nom }}</h3>
+
+    <div class="space-y-6">
+        @foreach($classes as $classe)
             @php $histos = $historiquesParClasse[$classe->id] ?? collect(); @endphp
-            @if($histos->isEmpty())
-                <p class="text-gray-400 italic mb-4">Aucun emploi du temps publié pour cette classe.</p>
-            @else
-                @foreach($histos as $periode => $emplois)
-                    @php
-                        [$debut, $fin] = explode('|', $periode);
-                        $debut = \Carbon\Carbon::parse($debut);
-                        $fin = \Carbon\Carbon::parse($fin);
-                    @endphp
-                    <div class="mb-4 border border-gray-200 rounded-lg shadow-sm">
-                        <div class="bg-gray-50 px-4 py-2 flex items-center justify-between">
-                            <span class="font-medium text-gray-800">Semaine du {{ $debut->format('d/m/Y') }} au {{ $fin->format('d/m/Y') }}</span>
-                            <span class="text-xs text-gray-500">Publication : {{ $emplois->first()->date_publication ? $emplois->first()->date_publication->format('d/m/Y H:i') : '-' }}</span>
+            <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+                <!-- En-tête de la classe avec bouton déroulant -->
+                <div class="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4">
+                    <button onclick="toggleHistorique('{{ $classe->id }}')" class="w-full flex items-center justify-between text-white hover:text-blue-100 transition-colors">
+                        <div class="flex items-center">
+                            <h3 class="text-xl font-semibold">{{ $classe->nom }}</h3>
+                            <span class="ml-3 bg-blue-500 text-white text-xs px-2 py-1 rounded-full">
+                                {{ $histos->count() }} période{{ $histos->count() > 1 ? 's' : '' }}
+                            </span>
+                        </div>
+                        <svg id="icon-{{ $classe->id }}" class="w-6 h-6 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Contenu déroulant -->
+                <div id="historique-{{ $classe->id }}" class="hidden">
+                    @if($histos->isEmpty())
+                        <div class="p-6 text-center text-gray-500">
+                            <svg class="w-12 h-12 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                            </svg>
+                            <p class="text-lg font-medium">Aucun emploi du temps publié</p>
+                            <p class="text-sm">Aucun historique disponible pour cette classe.</p>
+                        </div>
+                    @else
+                        <div class="divide-y divide-gray-200">
+                            @foreach($histos as $periode => $emplois)
+                                @php
+                                    [$debut, $fin] = explode('|', $periode);
+                                    $debut = \Carbon\Carbon::parse($debut);
+                                    $fin = \Carbon\Carbon::parse($fin);
+                                @endphp
+                                <div class="p-6">
+                                    <div class="flex items-center justify-between mb-4">
+                                        <div>
+                                            <h4 class="text-lg font-semibold text-gray-900">Semaine du {{ $debut->format('d/m/Y') }} au {{ $fin->format('d/m/Y') }}</h4>
+                                            <p class="text-sm text-gray-600">
+                                                Publication : {{ $emplois->first()->date_publication ? $emplois->first()->date_publication->format('d/m/Y H:i') : 'Non spécifiée' }}
+                                            </p>
+                                        </div>
+                                        <span class="bg-green-100 text-green-800 text-xs px-3 py-1 rounded-full font-medium">
+                                            {{ $emplois->count() }} cours
+                                        </span>
+                                    </div>
+
+                                    <div class="overflow-x-auto">
+                                        <table class="min-w-full divide-y divide-gray-200">
+                                            <thead class="bg-gray-50">
+                                                <tr>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Jour</th>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Heure</th>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Module</th>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Enseignant</th>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Type</th>
+                                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Salle</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="bg-white divide-y divide-gray-100">
+                                                @foreach($emplois->sortBy([['jour_semaine','asc'],['heure_debut','asc']]) as $emploi)
+                                                    <tr class="hover:bg-gray-50">
+                                                        <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                                                            {{ ucfirst($emploi->jour_semaine) }}
+                                                        </td>
+                                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                                                            {{ $emploi->heure_debut }} - {{ $emploi->heure_fin }}
+                                                        </td>
+                                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                                                            {{ $emploi->module->nom ?? '-' }}
+                                                        </td>
+                                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                                                            {{ $emploi->enseignant->prenom ?? '' }} {{ $emploi->enseignant->nom ?? '' }}
+                                                        </td>
+                                                        <td class="px-4 py-3 whitespace-nowrap">
+                                                            @if($emploi->type === 'presentiel')
+                                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                                                    Présentiel
+                                                                </span>
+                                                            @elseif($emploi->type === 'elearning')
+                                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                                                    E-learning
+                                                                </span>
+                                                            @else
+                                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                                                                    Workshop
+                                                                </span>
+                                                            @endif
+                                                        </td>
+                                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
+                                                            {{ $emploi->salle }}
+                                                        </td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
             </div>
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-blue-50">
-                        <tr>
-                            <th class="px-4 py-2 text-left text-xs font-semibold text-gray-700 uppercase">Jour</th>
-                            <th class="px-4 py-2 text-left text-xs font-semibold text-gray-700 uppercase">Heure</th>
-                            <th class="px-4 py-2 text-left text-xs font-semibold text-gray-700 uppercase">Module</th>
-                            <th class="px-4 py-2 text-left text-xs font-semibold text-gray-700 uppercase">Enseignant</th>
-                            <th class="px-4 py-2 text-left text-xs font-semibold text-gray-700 uppercase">Type</th>
-                            <th class="px-4 py-2 text-left text-xs font-semibold text-gray-700 uppercase">Salle</th>
-                        </tr>
-                    </thead>
-                    <tbody class="bg-white divide-y divide-gray-100">
-                                    @foreach($emplois->sortBy([['jour_semaine','asc'],['heure_debut','asc']]) as $emploi)
-                                        <tr>
-                                            <td class="px-4 py-2">{{ ucfirst($emploi->jour_semaine) }}</td>
-                                            <td class="px-4 py-2">{{ $emploi->heure_debut }} - {{ $emploi->heure_fin }}</td>
-                                            <td class="px-4 py-2">{{ $emploi->module->nom ?? '-' }}</td>
-                                            <td class="px-4 py-2">{{ $emploi->enseignant->prenom ?? '' }} {{ $emploi->enseignant->nom ?? '' }}</td>
-                                            <td class="px-4 py-2">{{ ucfirst($emploi->type) }}</td>
-                                            <td class="px-4 py-2">{{ $emploi->salle }}</td>
-                                </tr>
-                    @endforeach
-                    </tbody>
-                </table>
-            </div>
-                    </div>
-                @endforeach
-            @endif
-        </div>
-    @endforeach
+        @endforeach
+    </div>
 </div>
+
+<script>
+function toggleHistorique(classeId) {
+    const content = document.getElementById('historique-' + classeId);
+    const icon = document.getElementById('icon-' + classeId);
+
+    if (content.classList.contains('hidden')) {
+        content.classList.remove('hidden');
+        icon.classList.add('rotate-180');
+    } else {
+        content.classList.add('hidden');
+        icon.classList.remove('rotate-180');
+    }
+}
+</script>
 
 <!-- Modal pour générer les séances -->
 <div id="genererModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">

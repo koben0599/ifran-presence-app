@@ -3,8 +3,35 @@
 @section('content')
 <div class="container mx-auto py-8 px-4">
     <div class="mb-8">
-        <h1 class="text-3xl font-bold text-gray-900 mb-2">Gestion des utilisateurs</h1>
-        <p class="text-gray-600">Organisation par rôles et permissions</p>
+        @if($filter === 'faible_taux' && $selectedRole === 'etudiant')
+            <h1 class="text-3xl font-bold text-red-800 mb-2">🚨 Étudiants à Risque</h1>
+            <p class="text-red-600 mb-4">Liste des étudiants avec un taux de présence inférieur à 60%</p>
+            <div class="p-6 bg-gradient-to-r from-red-50 to-orange-50 border-l-4 border-red-500 rounded-lg shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                        <div class="p-3 bg-red-100 rounded-full">
+                            <svg class="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/>
+                            </svg>
+                        </div>
+                        <div class="ml-4">
+                            <h3 class="text-lg font-bold text-red-800">Filtre actif : Étudiants à risque</h3>
+                            <p class="text-red-700">Affichage des {{ $usersByRole['etudiant']->count() ?? 0 }} étudiants avec un taux de présence inférieur à 60%</p>
+                            <p class="text-sm text-red-600 mt-1">Ces étudiants nécessitent une attention immédiate</p>
+                        </div>
+                    </div>
+                    <a href="{{ route('admin.users.index') }}" class="inline-flex items-center px-4 py-2 bg-white text-red-600 border border-red-300 rounded-lg hover:bg-red-50 transition-colors duration-200">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                        </svg>
+                        Voir tous les étudiants
+                    </a>
+                </div>
+            </div>
+        @else
+            <h1 class="text-3xl font-bold text-gray-900 mb-2">Gestion des utilisateurs</h1>
+            <p class="text-gray-600">Organisation par rôles et permissions</p>
+        @endif
     </div>
 
     @if(session('success'))
@@ -71,14 +98,20 @@
         <div id="section-{{ $role }}" class="section-role">
             @if(($usersByRole[$role] ?? collect())->count() > 0)
                 <div class="bg-white rounded-lg shadow-lg mb-8 overflow-hidden">
-                    <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                    <div class="px-6 py-4 border-b border-gray-200 {{ $role === 'etudiant' && $filter === 'faible_taux' ? 'bg-red-50' : 'bg-gray-50' }}">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center">
                                 <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-bold mr-3
                                     {{ $role === 'admin' ? 'bg-red-500' : ($role === 'coordinateur' ? 'bg-blue-500' : ($role === 'enseignant' ? 'bg-green-500' : ($role === 'etudiant' ? 'bg-purple-500' : 'bg-orange-500'))) }}">
                                     {{ strtoupper(substr($role, 0, 1)) }}
                                 </div>
-                                <h2 class="text-xl font-semibold text-gray-900">{{ ucfirst($role) }}s ({{ $usersByRole[$role]->count() }})</h2>
+                                <h2 class="text-xl font-semibold text-gray-900">
+                                    @if($role === 'etudiant' && $filter === 'faible_taux')
+                                        🚨 Étudiants à Risque ({{ $usersByRole[$role]->count() }})
+                                    @else
+                                        {{ ucfirst($role) }}s ({{ $usersByRole[$role]->count() }})
+                                    @endif
+                                </h2>
                             </div>
                             <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium
                                 {{ $role === 'admin' ? 'bg-red-100 text-red-800' : ($role === 'coordinateur' ? 'bg-blue-100 text-blue-800' : ($role === 'enseignant' ? 'bg-green-100 text-green-800' : ($role === 'etudiant' ? 'bg-purple-100 text-purple-800' : 'bg-orange-100 text-orange-800'))) }}">
@@ -86,7 +119,7 @@
                             </span>
                         </div>
                     </div>
-                    
+
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-200">
                             <thead class="bg-gray-50">
@@ -95,6 +128,9 @@
                                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nom complet</th>
                                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
                                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Classe</th>
+                                    @if($role === 'etudiant')
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Taux de présence</th>
+                                    @endif
                                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                                 </tr>
                             </thead>
@@ -102,7 +138,7 @@
                                 @foreach($usersByRole[$role] as $user)
                                     <tr class="hover:bg-gray-50 transition-colors">
                                         <td class="px-6 py-4 whitespace-nowrap">
-                                            <img src="{{ $user->profile_photo_url }}" alt="Photo de {{ $user->full_name }}" 
+                                            <img src="{{ $user->profile_photo_url }}" alt="Photo de {{ $user->full_name }}"
                                                  class="w-12 h-12 rounded-full object-cover border-2 border-gray-200 shadow">
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap">
@@ -111,22 +147,59 @@
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{{ $user->email }}</td>
                                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                                            @if($user->classe)
-                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                                    {{ $user->classe->nom }}
-                                                </span>
+                                            @if($user->classes->count() > 0)
+                                                @foreach($user->classes as $classe)
+                                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                                        {{ $classe->nom }}
+                                                    </span>
+                                                    @if(!$loop->last)
+                                                        <br>
+                                                    @endif
+                                                @endforeach
                                             @else
                                                 <span class="text-gray-400">-</span>
                                             @endif
                                         </td>
+                                        @if($role === 'etudiant')
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                                            @php
+                                                $totalPresences = $user->presences->count();
+                                                $tauxPresence = 0;
+                                                if ($totalPresences > 0) {
+                                                    $presencesPresentes = $user->presences->where('statut', 'present')->count();
+                                                    $tauxPresence = round(($presencesPresentes / $totalPresences) * 100, 1);
+                                                }
+                                            @endphp
+                                            @if($totalPresences > 0)
+                                                <div class="flex items-center">
+                                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
+                                                        {{ $tauxPresence >= 85 ? 'bg-green-100 text-green-800' :
+                                                           ($tauxPresence >= 70 ? 'bg-yellow-100 text-yellow-800' :
+                                                           ($tauxPresence >= 60 ? 'bg-orange-100 text-orange-800' : 'bg-red-100 text-red-800')) }}">
+                                                        {{ $tauxPresence }}%
+                                                    </span>
+                                                    @if($tauxPresence < 60)
+                                                        <svg class="w-4 h-4 ml-1 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/>
+                                                        </svg>
+                                                    @endif
+                                                </div>
+                                                <div class="text-xs text-gray-500 mt-1">
+                                                    {{ $presencesPresentes }}/{{ $totalPresences }} séances
+                                                </div>
+                                            @else
+                                                <span class="text-gray-400">Aucune donnée</span>
+                                            @endif
+                                        </td>
+                                        @endif
                                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                             <div class="flex space-x-3">
-                                                <a href="{{ route('admin.users.edit', $user) }}" 
+                                                <a href="{{ route('admin.users.edit', $user) }}"
                                                    class="text-blue-600 hover:text-blue-900 font-medium">
                                                     Éditer
                                                 </a>
-                                                <form action="{{ route('admin.users.destroy', $user) }}" method="POST" 
-                                                      onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ?')" 
+                                                <form action="{{ route('admin.users.destroy', $user) }}" method="POST"
+                                                      onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ?')"
                                                       class="inline">
                                                     @csrf
                                                     @method('DELETE')
@@ -178,14 +251,14 @@
 // Animation smooth scroll pour les ancres
 document.addEventListener('DOMContentLoaded', function() {
     const links = document.querySelectorAll('a[href^="#"]');
-    
+
     links.forEach(link => {
         link.addEventListener('click', function(e) {
             e.preventDefault();
-            
+
             const targetId = this.getAttribute('href');
             const targetElement = document.querySelector(targetId);
-            
+
             if (targetElement) {
                 targetElement.scrollIntoView({
                     behavior: 'smooth',
@@ -196,7 +269,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
-@endsection 
+@endsection
 
 @push('styles')
 <style>
@@ -204,4 +277,4 @@ document.addEventListener('DOMContentLoaded', function() {
     scroll-margin-top: 120px; /* adapte à la hauteur de tes cards sticky */
   }
 </style>
-@endpush 
+@endpush

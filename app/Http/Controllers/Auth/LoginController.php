@@ -49,15 +49,17 @@ class LoginController extends Controller
     protected function authenticated(Request $request, $user)
     {
         if ($user->isAdmin()) {
-            return redirect()->route('emplois.index');
+            return redirect()->route('admin.dashboard');
         } elseif ($user->isEnseignant()) {
             return redirect()->route('enseignant.dashboard');
         } elseif ($user->isCoordinateur()) {
-            return redirect()->route('coordinateur.absences');
+            return redirect()->route('coordinateur.index');
         } elseif ($user->isEtudiant()) {
             return redirect()->route('etudiant.absences');
+        } elseif ($user->isParent()) {
+            return redirect()->route('parent.dashboard');
         }
-        
+
         return redirect('/home');
     }
 }

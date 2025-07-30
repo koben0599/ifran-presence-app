@@ -161,13 +161,22 @@
                                         </a>
                                         @if(auth()->user()->isCoordinateur() && in_array($emploi->type, ['elearning', 'workshop']))
                                             @php
+                                                // Chercher une séance correspondante pour cette semaine
                                                 $seance = \App\Models\Seance::where('classe_id', $emploi->classe_id)
                                                     ->where('module_id', $emploi->module_id)
-                                                    ->where('enseignant_id', $emploi->enseignant_id)
+                                                    ->where('type', $emploi->type)
                                                     ->whereDate('date_debut', '>=', now()->startOfWeek(1))
                                                     ->whereDate('date_fin', '<=', now()->endOfWeek(5))
-                                                    ->whereTime('date_debut', $emploi->heure_debut)
                                                     ->first();
+
+                                                // Si pas de séance exacte, chercher une séance du même type pour cette classe
+                                                if (!$seance) {
+                                                    $seance = \App\Models\Seance::where('classe_id', $emploi->classe_id)
+                                                        ->where('type', $emploi->type)
+                                                        ->whereDate('date_debut', '>=', now()->startOfWeek(1))
+                                                        ->whereDate('date_fin', '<=', now()->endOfWeek(5))
+                                                        ->first();
+                                                }
                                             @endphp
                                             @if($seance)
                                                 <a href="{{ route('coordinateur.seances.presences', $seance) }}"
@@ -178,12 +187,26 @@
                                                     <span>Relever les présences</span>
                                                 </a>
                                             @else
-                                                <span class="inline-flex items-center px-3 py-1 border border-gray-300 rounded-md text-gray-400 cursor-not-allowed">
-                                                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                                                    </svg>
-                                                    <span>Relever les présences</span>
-                                                </span>
+                                                <div class="flex space-x-1">
+                                                    <a href="{{ route('coordinateur.presences.classe', ['classe_id' => $emploi->classe_id]) }}"
+                                                       class="inline-flex items-center px-2 py-1 border border-blue-600 rounded-md hover:bg-blue-600 hover:text-white text-blue-600 transition-colors duration-200 text-xs">
+                                                        <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                                        </svg>
+                                                        <span>Gérer</span>
+                                                    </a>
+                                                    <form action="{{ route('coordinateur.emplois.creer-seance', $emploi) }}" method="POST" class="inline">
+                                                        @csrf
+                                                        <button type="submit"
+                                                                class="inline-flex items-center px-2 py-1 border border-green-600 rounded-md hover:bg-green-600 hover:text-white text-green-600 transition-colors duration-200 text-xs"
+                                                                onclick="return confirm('Créer une séance pour cet emploi du temps ?')">
+                                                            <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                                                            </svg>
+                                                            <span>Créer</span>
+                                                        </button>
+                                                    </form>
+                                                </div>
                                             @endif
                                         @endif
                                         <form action="{{ route('admin.emplois.destroy', $emploi->id) }}"

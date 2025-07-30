@@ -91,6 +91,22 @@
                     <span class="text-xs text-gray-500">Maintenez Ctrl (Windows) ou Cmd (Mac) pour sélectionner plusieurs classes.</span>
                 </div>
             </div>
+
+            <!-- Section pour les parents - Sélection des enfants -->
+            <div id="parent-fields" style="display:none;">
+                <div class="mb-4">
+                    <label for="enfants" class="block text-gray-700 font-medium mb-2">Enfants (Étudiants)</label>
+                    <select name="enfants[]" id="enfants" multiple class="w-full border border-gray-300 rounded px-3 py-2">
+                        @foreach(\App\Models\User::where('role', 'etudiant')->get() as $etudiant)
+                            <option value="{{ $etudiant->id }}"
+                                @if(old('enfants') && in_array($etudiant->id, old('enfants', []))) selected @endif>
+                                {{ $etudiant->prenom }} {{ $etudiant->nom }} ({{ $etudiant->classes->first()?->nom ?? 'Aucune classe' }})
+                            </option>
+                        @endforeach
+                    </select>
+                    <span class="text-xs text-gray-500">Maintenez Ctrl (Windows) ou Cmd (Mac) pour sélectionner plusieurs enfants</span>
+                </div>
+            </div>
             <div>
                 <label for="password" class="block text-gray-700 font-medium mb-2">Mot de passe</label>
                 <input type="password" name="password" id="password" required class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -119,10 +135,11 @@ function toggleRoleFields() {
     var role = document.getElementById('role').value;
     document.getElementById('etudiant-fields').style.display = (role === 'etudiant') ? 'block' : 'none';
     document.getElementById('coordinateur-fields').style.display = (role === 'coordinateur') ? 'block' : 'none';
+    document.getElementById('parent-fields').style.display = (role === 'parent') ? 'block' : 'none';
 }
 // Appel initial au chargement (pour old input)
 document.addEventListener('DOMContentLoaded', function() {
     toggleRoleFields();
 });
 </script>
-@endsection 
+@endsection

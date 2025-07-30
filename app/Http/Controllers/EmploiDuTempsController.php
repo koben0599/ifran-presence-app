@@ -8,6 +8,7 @@ use App\Models\Module;
 use App\Models\Classe;
 use App\Models\Seance;
 use App\Models\User;
+use App\Services\SeanceGenerationService;
 use Carbon\Carbon;
 
 class EmploiDuTempsController extends Controller
@@ -48,6 +49,14 @@ class EmploiDuTempsController extends Controller
         $query = EmploiDuTemps::with(['module', 'enseignant', 'classe'])
             ->where('est_publie', true);
 
+        // Filtrer par les classes du coordinateur si c'est un coordinateur
+        if (auth()->user()->role === 'coordinateur') {
+            $coordinateurClasseIds = $request->attributes->get('coordinateur_classe_ids', []);
+            if (!empty($coordinateurClasseIds)) {
+                $query->whereIn('classe_id', $coordinateurClasseIds);
+            }
+        }
+
         if ($classeId) {
             $query->where('classe_id', $classeId);
         }
@@ -69,7 +78,15 @@ class EmploiDuTempsController extends Controller
                   ->whereDate('date_fin_semaine', $semaineFin);
         }
         $emplois = $query->orderBy($sort, $direction)->paginate(10)->appends($request->all());
-        $classes = Classe::all();
+
+        // Filtrer les classes selon le rôle
+        if (auth()->user()->role === 'coordinateur') {
+            $coordinateurClasseIds = $request->attributes->get('coordinateur_classe_ids', []);
+            $classes = Classe::whereIn('id', $coordinateurClasseIds)->get();
+        } else {
+            $classes = Classe::all();
+        }
+
         $modules = Module::all();
         $enseignants = User::where('role', 'enseignant')->get();
 
@@ -147,6 +164,14 @@ class EmploiDuTempsController extends Controller
      */
     public function store(Request $request)
     {
+        // Vérifier les permissions pour les coordinateurs
+        if (auth()->user()->role === 'coordinateur') {
+            $coordinateurClasseIds = request()->attributes->get('coordinateur_classe_ids', []);
+            if (!in_array($request->classe_id, $coordinateurClasseIds)) {
+                abort(403, 'Vous ne pouvez pas créer un emploi du temps pour une classe que vous ne gérez pas.');
+            }
+        }
+
         $request->validate([
             'classe_id' => 'required|exists:classes,id',
             'module_id' => 'required|exists:modules,id',
@@ -267,8 +292,28 @@ class EmploiDuTempsController extends Controller
             'enseignant' => optional($emploi->enseignant)->nom . ' ' . optional($emploi->enseignant)->prenom,
         ]);
 
+        // Générer automatiquement les séances si l'emploi est publié
+        if ($emploi->est_publie) {
+            $seanceService = new SeanceGenerationService();
+            $seances = $seanceService->genererSeancesPourEmploi($emploi, $request->date_debut_semaine);
+
+            if ($seances->isNotEmpty()) {
+                session()->flash('seances_generes', $seances->count());
+            }
+        }
+
+        // Forcer la publication si ce n'est pas déjà fait
+        if (!$emploi->est_publie) {
+            $emploi->update([
+                'est_publie' => true,
+                'date_publication' => now(),
+                'statut' => 'publie'
+            ]);
+        }
+
         return redirect()->route('admin.emplois.index', ['semaine' => $request->date_debut_semaine])
-            ->with('success', 'Cours créé avec succès !');
+            ->with('success', 'Cours créé et publié avec succès !' . ($emploi->est_publie ? ' Les séances ont été générées automatiquement.' : ''))
+            ->with('refresh', true);
     }
 
     /**
@@ -276,6 +321,14 @@ class EmploiDuTempsController extends Controller
      */
     public function storeSemaine(Request $request)
     {
+        // Vérifier les permissions pour les coordinateurs
+        if (auth()->user()->role === 'coordinateur') {
+            $coordinateurClasseIds = request()->attributes->get('coordinateur_classe_ids', []);
+            if (!in_array($request->classe_id, $coordinateurClasseIds)) {
+                abort(403, 'Vous ne pouvez pas créer un emploi du temps pour une classe que vous ne gérez pas.');
+            }
+        }
+
         $request->validate([
             'classe_id' => 'required|exists:classes,id',
             'date_debut_semaine' => 'required|date',
@@ -383,6 +436,16 @@ class EmploiDuTempsController extends Controller
 
             \DB::commit();
 
+            // Générer automatiquement les séances pour les emplois publiés
+            $seancesGeneres = 0;
+            if ($request->statut === 'publie') {
+                $seanceService = new SeanceGenerationService();
+                foreach ($emploisCrees as $emploi) {
+                    $seances = $seanceService->genererSeancesPourEmploi($emploi, $dateDebut);
+                    $seancesGeneres += $seances->count();
+                }
+            }
+
             $message = count($emploisCrees) . ' cours créés avec succès pour la semaine du ' .
                 \Carbon\Carbon::parse($dateDebut)->format('d/m/Y') . ' au ' . \Carbon\Carbon::parse($dateFin)->format('d/m/Y');
 
@@ -392,6 +455,10 @@ class EmploiDuTempsController extends Controller
 
             if (!empty($joursMalentendu)) {
                 $message .= ' (Malentendus : ' . implode(', ', array_map('ucfirst', $joursMalentendu)) . ')';
+            }
+
+            if ($seancesGeneres > 0) {
+                $message .= " ({$seancesGeneres} séances générées automatiquement)";
             }
 
             // Après la transaction, on flash l'id du premier emploi créé (si au moins un)
@@ -467,12 +534,32 @@ class EmploiDuTempsController extends Controller
      */
     public function edit(EmploiDuTemps $emploi)
     {
-        $classes = Classe::all();
+        // Vérifier les permissions pour les coordinateurs
+        if (auth()->user()->role === 'coordinateur') {
+            $coordinateurClasseIds = request()->attributes->get('coordinateur_classe_ids', []);
+            if (!in_array($emploi->classe_id, $coordinateurClasseIds)) {
+                abort(403, 'Vous n\'avez pas le droit de modifier cet emploi du temps.');
+            }
+        }
+
+        // Filtrer les classes selon le rôle
+        if (auth()->user()->role === 'coordinateur') {
+            $coordinateurClasseIds = request()->attributes->get('coordinateur_classe_ids', []);
+            $classes = Classe::whereIn('id', $coordinateurClasseIds)->get();
+        } else {
+            $classes = Classe::all();
+        }
+
         $modules = Module::all();
         $enseignants = User::where('role', 'enseignant')->get();
         $joursSemaine = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'];
 
-        return view('admin.emplois.edit', compact('emploi', 'classes', 'modules', 'enseignants', 'joursSemaine'));
+        // Utiliser une vue différente selon le rôle
+        if (auth()->user()->role === 'coordinateur') {
+            return view('coordinateur.emplois.edit', compact('emploi', 'classes', 'modules', 'enseignants', 'joursSemaine'));
+        } else {
+            return view('admin.emplois.edit', compact('emploi', 'classes', 'modules', 'enseignants', 'joursSemaine'));
+        }
     }
 
     /**
@@ -480,6 +567,19 @@ class EmploiDuTempsController extends Controller
      */
     public function update(Request $request, EmploiDuTemps $emploi)
     {
+        // Vérifier les permissions pour les coordinateurs
+        if (auth()->user()->role === 'coordinateur') {
+            $coordinateurClasseIds = request()->attributes->get('coordinateur_classe_ids', []);
+            if (!in_array($emploi->classe_id, $coordinateurClasseIds)) {
+                abort(403, 'Vous n\'avez pas le droit de modifier cet emploi du temps.');
+            }
+
+            // Vérifier que la nouvelle classe appartient aussi au coordinateur
+            if (!in_array($request->classe_id, $coordinateurClasseIds)) {
+                abort(403, 'Vous ne pouvez pas assigner cet emploi du temps à une classe que vous ne gérez pas.');
+            }
+        }
+
         $request->validate([
             'classe_id' => 'required|exists:classes,id',
             'module_id' => 'required|exists:modules,id',
@@ -493,8 +593,12 @@ class EmploiDuTempsController extends Controller
 
         $emploi->update($request->all());
 
-        // Redirection vers la page admin au lieu de la page générale
-        return redirect()->route('admin.emplois.index')->with('success', 'Emploi du temps mis à jour avec succès !');
+        // Redirection selon le rôle
+        if (auth()->user()->role === 'coordinateur') {
+            return redirect()->route('coordinateur.emplois.index')->with('success', 'Emploi du temps mis à jour avec succès !');
+        } else {
+            return redirect()->route('admin.emplois.index')->with('success', 'Emploi du temps mis à jour avec succès !');
+        }
     }
 
     /**
@@ -502,9 +606,22 @@ class EmploiDuTempsController extends Controller
      */
     public function destroy(EmploiDuTemps $emploi)
     {
+        // Vérifier les permissions pour les coordinateurs
+        if (auth()->user()->role === 'coordinateur') {
+            $coordinateurClasseIds = request()->attributes->get('coordinateur_classe_ids', []);
+            if (!in_array($emploi->classe_id, $coordinateurClasseIds)) {
+                abort(403, 'Vous n\'avez pas le droit de supprimer cet emploi du temps.');
+            }
+        }
+
         $emploi->delete();
 
-        return redirect()->route('emplois.index')->with('success', 'Emploi du temps supprimé avec succès !');
+        // Redirection selon le rôle
+        if (auth()->user()->role === 'coordinateur') {
+            return redirect()->route('coordinateur.emplois.index')->with('success', 'Emploi du temps supprimé avec succès !');
+        } else {
+            return redirect()->route('emplois.index')->with('success', 'Emploi du temps supprimé avec succès !');
+        }
     }
 
     /**
@@ -528,36 +645,118 @@ class EmploiDuTempsController extends Controller
      */
     public function emploiDuTempsPublic($classeId = null)
     {
+        $user = auth()->user();
         $classes = Classe::all();
         $classeSelectionnee = $classeId ? Classe::find($classeId) : $classes->first();
 
-        if ($classeSelectionnee) {
-            $emploisDuTemps = EmploiDuTemps::with(['module', 'enseignant'])
+        // Filtrer les classes selon le rôle de l'utilisateur
+        if ($user) {
+            if ($user->isEtudiant()) {
+                // Étudiant : voir seulement sa classe
+                $classes = collect([$user->classe])->filter();
+                if (!$classeSelectionnee || ($classeSelectionnee && $user->classe && $classeSelectionnee->id !== $user->classe->id)) {
+                    $classeSelectionnee = $user->classe;
+                }
+            } elseif ($user->isParent()) {
+                // Parent : voir les classes de ses enfants
+                $classesEnfants = $user->enfants()->with('classe')->get()->pluck('classe')->unique('id');
+                $classes = $classesEnfants;
+                if (!$classeSelectionnee || ($classeSelectionnee && !$classes->contains('id', $classeSelectionnee->id))) {
+                    $classeSelectionnee = $classes->first();
+                }
+            } elseif ($user->isEnseignant()) {
+                // Enseignant : voir seulement les classes où il enseigne
+                $classesEnseignant = EmploiDuTemps::where('enseignant_id', $user->id)
+                    ->where('est_publie', true)
+                    ->with('classe')
+                    ->get()
+                    ->pluck('classe')
+                    ->unique('id');
+                $classes = $classesEnseignant;
+                if (!$classeSelectionnee || ($classeSelectionnee && !$classes->contains('id', $classeSelectionnee->id))) {
+                    $classeSelectionnee = $classes->first();
+                }
+            }
+            // Admin et Coordinateur : voir toutes les classes
+        }
+
+        if ($classeSelectionnee && $classeSelectionnee->id) {
+            // Calculer la semaine actuelle (lundi au vendredi)
+            $semaineActuelle = now()->startOfWeek();
+            $semaineFin = $semaineActuelle->copy()->addDays(4);
+
+            // Récupérer l'emploi du temps actuel (semaine courante)
+            $query = EmploiDuTemps::with(['module', 'enseignant'])
                 ->where('classe_id', $classeSelectionnee->id)
                 ->where('est_actif', true)
+                ->where('est_publie', true)
+                ->where('date_debut_semaine', $semaineActuelle->format('Y-m-d'));
+
+            // Pour les enseignants, filtrer seulement leurs cours
+            if ($user && $user->isEnseignant()) {
+                $query->where('enseignant_id', $user->id);
+            }
+
+            $emploisDuTemps = $query
                 ->orderByRaw("FIELD(jour_semaine, 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi')")
                 ->orderBy('heure_debut')
                 ->get()
                 ->groupBy('jour_semaine');
+
+            // Récupérer l'historique des emplois du temps (toutes les semaines publiées)
+            $historiqueEmplois = EmploiDuTemps::with(['module', 'enseignant'])
+                ->where('classe_id', $classeSelectionnee->id)
+                ->where('est_publie', true)
+                ->orderByDesc('date_debut_semaine')
+                ->get()
+                ->groupBy('date_debut_semaine');
+
+            // Organiser l'historique par semaine
+            $historiqueParSemaine = [];
+            foreach ($historiqueEmplois as $dateSemaine => $emplois) {
+                // Calculer la date de fin (vendredi) à partir de la date de début (lundi)
+                $lundi = Carbon::parse($dateSemaine);
+                $vendredi = $lundi->copy()->addDays(4); // Lundi + 4 jours = Vendredi
+
+                $semaine = [
+                    'date_debut' => $dateSemaine,
+                    'date_fin' => $vendredi->format('Y-m-d'),
+                    'emplois' => $emplois->groupBy('jour_semaine'),
+                    'nombre_cours' => $emplois->count(),
+                    'est_actuelle' => $emplois->first()->est_actif
+                ];
+                $historiqueParSemaine[] = $semaine;
+            }
         } else {
             $emploisDuTemps = collect();
+            $historiqueParSemaine = [];
         }
 
         $joursSemaine = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'];
 
-        return view('emplois.public', compact('emploisDuTemps', 'classes', 'classeSelectionnee', 'joursSemaine'));
+        // Déterminer les permissions de modification
+        $peutModifier = $user && ($user->isAdmin() || $user->isCoordinateur());
+
+        return view('emplois.public', compact('emploisDuTemps', 'classes', 'classeSelectionnee', 'joursSemaine', 'peutModifier', 'historiqueParSemaine'));
     }
 
     /**
      * Affiche l'emploi du temps de l'enseignant connecté (regroupé par classe)
      */
-    public function emploiDuTempsEnseignant()
+    public function emploiDuTempsEnseignant(Request $request)
     {
         $enseignant = auth()->user();
-        $lundi = now()->startOfWeek(Carbon::MONDAY);
-        $dimanche = now()->endOfWeek(Carbon::SUNDAY);
 
-        // Emplois du temps de la semaine courante
+        // Déterminer la semaine à afficher
+        $semaineParam = $request->get('semaine');
+        if ($semaineParam) {
+            $lundi = Carbon::parse($semaineParam)->startOfWeek(Carbon::MONDAY);
+        } else {
+            $lundi = now()->startOfWeek(Carbon::MONDAY);
+        }
+        $dimanche = $lundi->copy()->endOfWeek(Carbon::SUNDAY);
+
+        // Emplois du temps de la semaine sélectionnée
         $emploisDuTemps = EmploiDuTemps::with(['module', 'classe'])
             ->where('enseignant_id', $enseignant->id)
             ->where('est_actif', true)
@@ -571,7 +770,7 @@ class EmploiDuTempsController extends Controller
             ->get()
             ->groupBy('classe_id');
 
-        // Historique des emplois du temps précédents (hors semaine courante)
+        // Historique des emplois du temps précédents (hors semaine sélectionnée)
         $historiqueEmplois = EmploiDuTemps::with(['module', 'classe'])
             ->where('enseignant_id', $enseignant->id)
             ->where('est_actif', true)
@@ -580,7 +779,26 @@ class EmploiDuTempsController extends Controller
             ->orderByDesc('date_debut_semaine')
             ->get();
 
-        // Organiser par classe puis par jour pour la semaine courante
+        // Récupérer les semaines disponibles pour la navigation
+        $semainesDisponibles = EmploiDuTemps::where('enseignant_id', $enseignant->id)
+            ->where('est_actif', true)
+            ->where('est_publie', true)
+            ->orderByDesc('date_debut_semaine')
+            ->get(['date_debut_semaine', 'date_fin_semaine'])
+            ->unique('date_debut_semaine')
+            ->values()
+            ->map(function($emploi) {
+                $lundi = Carbon::parse($emploi->date_debut_semaine)->startOfWeek(Carbon::MONDAY);
+                $vendredi = $lundi->copy()->addDays(4);
+                return [
+                    'lundi' => $lundi->format('Y-m-d'),
+                    'vendredi' => $vendredi->format('Y-m-d'),
+                    'semaine' => $lundi->weekOfYear,
+                    'periode' => $lundi->format('d/m/Y') . ' au ' . $vendredi->format('d/m/Y')
+                ];
+            });
+
+        // Organiser par classe puis par jour pour la semaine sélectionnée
         $emploiParClasse = [];
         $joursSemaine = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'];
 
@@ -592,7 +810,15 @@ class EmploiDuTempsController extends Controller
             ];
         }
 
-        return view('enseignant.emploi-du-temps', compact('emploiParClasse', 'joursSemaine', 'enseignant', 'historiqueEmplois'));
+        return view('enseignant.emploi-du-temps', compact(
+            'emploiParClasse',
+            'joursSemaine',
+            'enseignant',
+            'historiqueEmplois',
+            'semainesDisponibles',
+            'lundi',
+            'dimanche'
+        ));
     }
 
     /**
@@ -640,50 +866,79 @@ class EmploiDuTempsController extends Controller
     /**
      * Affiche le planning de la semaine courante
      */
-    public function planningSemaine()
+    public function planningSemaine(Request $request)
     {
-        $enseignant = auth()->user();
+        $user = auth()->user();
 
-        // Récupérer toutes les semaines où l'enseignant a des séances publiées
-        $semainesPubliees = \App\Models\Seance::where('enseignant_id', $enseignant->id)
-            ->orderBy('date_debut')
-            ->get()
-            ->map(function($s) {
-                $lundi = \Carbon\Carbon::parse($s->date_debut)->startOfWeek(1)->format('Y-m-d');
-                $vendredi = \Carbon\Carbon::parse($s->date_debut)->endOfWeek(5)->format('Y-m-d');
-                return ['lundi' => $lundi, 'vendredi' => $vendredi];
-            })
-            ->unique('lundi')
-            ->values();
-
-        // Semaine sélectionnée
-        $semaineParam = request('semaine');
+        // Déterminer la semaine à afficher
+        $semaineParam = $request->get('semaine');
         if ($semaineParam) {
-            $lundi = \Carbon\Carbon::parse($semaineParam)->startOfWeek(1);
-            $vendredi = $lundi->copy()->endOfWeek(5);
+            $lundi = Carbon::parse($semaineParam)->startOfWeek(Carbon::MONDAY);
         } else {
-            $lundi = now()->startOfWeek(1);
-            $vendredi = $lundi->copy()->endOfWeek(5);
+            $lundi = now()->startOfWeek(Carbon::MONDAY);
+        }
+        $vendredi = $lundi->copy()->addDays(4);
+
+        // Récupérer les séances de la semaine pour l'utilisateur connecté
+        $seances = collect();
+
+        if ($user->isEnseignant()) {
+            // Pour les enseignants : leurs séances
+            $seances = Seance::with(['module', 'classe', 'enseignant'])
+                ->where('enseignant_id', $user->id)
+                ->whereBetween('date_debut', [$lundi->startOfDay(), $vendredi->endOfDay()])
+                ->orderBy('date_debut')
+                ->get();
+        } elseif ($user->isCoordinateur()) {
+            // Pour les coordinateurs : séances e-learning et workshop de leurs classes
+            $classeIds = $user->classes()->pluck('classes.id');
+            $seances = Seance::with(['module', 'classe', 'enseignant'])
+                ->whereIn('classe_id', $classeIds)
+                ->whereIn('type', ['elearning', 'workshop'])
+                ->whereBetween('date_debut', [$lundi->startOfDay(), $vendredi->endOfDay()])
+                ->orderBy('date_debut')
+                ->get();
+        } elseif ($user->hasRole('admin')) {
+            // Pour les admins : toutes les séances
+            $seances = Seance::with(['module', 'classe', 'enseignant'])
+                ->whereBetween('date_debut', [$lundi->startOfDay(), $vendredi->endOfDay()])
+                ->orderBy('date_debut')
+                ->get();
         }
 
-        // Récupérer les séances de la semaine sélectionnée
-        $seances = \App\Models\Seance::with(['module', 'classe'])
-            ->where('enseignant_id', $enseignant->id)
-            ->whereBetween('date_debut', [$lundi, $vendredi])
-            ->orderBy('date_debut')
-            ->get()
-            ->groupBy(function($seance) {
-                return ($seance->date_debut instanceof \Carbon\Carbon ? $seance->date_debut : \Carbon\Carbon::parse($seance->date_debut))->format('l');
+        // Organiser les séances par jour de la semaine
+        $planningOrganise = [];
+        $joursSemaine = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+
+        foreach ($joursSemaine as $jour) {
+            $planningOrganise[$jour] = $seances->filter(function($seance) use ($jour) {
+                $dateSeance = $seance->date_debut instanceof Carbon ? $seance->date_debut : Carbon::parse($seance->date_debut);
+                return $dateSeance->englishDayOfWeek === $jour;
+            });
+        }
+
+        // Récupérer les semaines publiées pour le sélecteur
+        $semainesPubliees = EmploiDuTemps::where('est_publie', true)
+            ->orderByDesc('date_debut_semaine')
+            ->get(['date_debut_semaine', 'date_fin_semaine'])
+            ->unique('date_debut_semaine')
+            ->values()
+            ->map(function($emploi) {
+                $lundi = Carbon::parse($emploi->date_debut_semaine)->startOfWeek(Carbon::MONDAY);
+                $vendredi = $lundi->copy()->addDays(4);
+                return [
+                    'lundi' => $lundi->format('Y-m-d'),
+                    'vendredi' => $vendredi->format('Y-m-d')
+                ];
             });
 
-        // Organiser par jour
-        $joursSemaine = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-        $planningOrganise = [];
-        foreach ($joursSemaine as $jour) {
-            $planningOrganise[$jour] = $seances->get($jour, collect());
-        }
-
-        return view('enseignant.planning-semaine', compact('planningOrganise', 'joursSemaine', 'lundi', 'vendredi', 'semainesPubliees'));
+        return view('enseignant.planning-semaine', compact(
+            'planningOrganise',
+            'lundi',
+            'vendredi',
+            'joursSemaine',
+            'semainesPubliees'
+        ));
     }
 
     /**
@@ -693,7 +948,14 @@ class EmploiDuTempsController extends Controller
     {
         try {
             $dateSemaine = $request->input('date_semaine') ? \Carbon\Carbon::parse($request->input('date_semaine')) : now();
-            \Artisan::call('seances:generer', ['--semaine' => $dateSemaine->format('Y-m-d')]);
+            $force = $request->input('force', false);
+
+            $params = ['--semaine' => $dateSemaine->format('Y-m-d')];
+            if ($force) {
+                $params['--force'] = true;
+            }
+
+            \Artisan::call('seances:generer', $params);
             $output = \Artisan::output();
 
             return redirect()->back()->with('success', 'Séances générées avec succès !');

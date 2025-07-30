@@ -4,207 +4,132 @@ namespace App\Services;
 
 use App\Models\EmploiDuTemps;
 use App\Models\Seance;
-use App\Models\Classe;
-use App\Models\Module;
-use App\Models\User;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 class SeanceGenerationService
 {
     /**
-     * Générer les séances pour une semaine donnée
+     * Génère les séances pour un emploi du temps donné
      */
-    public function genererSeancesSemaine(Carbon $dateSemaine = null): array
+    public function genererSeancesPourEmploi(EmploiDuTemps $emploi, $semaine = null)
     {
-        $dateSemaine = $dateSemaine ?? Carbon::now();
-        $lundi = $dateSemaine->copy()->startOfWeek(Carbon::MONDAY);
-        $vendredi = $lundi->copy()->endOfWeek(Carbon::FRIDAY);
-
-        $emploisDuTemps = EmploiDuTemps::with(['classe', 'module', 'enseignant'])
-            ->where('est_actif', true)
-            ->get();
-
-        $seancesCreees = 0;
-        $seancesExistentes = 0;
-        $erreurs = [];
-
-        foreach ($emploisDuTemps as $emploi) {
-            try {
-                $resultat = $this->genererSeancesPourEmploi($emploi, $lundi, $vendredi);
-                $seancesCreees += $resultat['creees'];
-                $seancesExistentes += $resultat['existantes'];
-            } catch (\Exception $e) {
-                $erreurs[] = "Erreur pour l'emploi {$emploi->id}: " . $e->getMessage();
-                Log::error("Erreur génération séance", [
-                    'emploi_id' => $emploi->id,
-                    'erreur' => $e->getMessage()
-                ]);
-            }
+        if (!$emploi->est_actif) {
+            return collect();
         }
 
-        return [
-            'seances_creees' => $seancesCreees,
-            'seances_existantes' => $seancesExistentes,
-            'erreurs' => $erreurs,
-            'periode' => $lundi->format('d/m/Y') . ' - ' . $vendredi->format('d/m/Y')
-        ];
-    }
+        $dateSemaine = $semaine ? Carbon::parse($semaine) : Carbon::now();
+        $debutSemaine = $dateSemaine->copy()->startOfWeek(1); // Lundi
+        $finSemaine = $dateSemaine->copy()->endOfWeek(5); // Vendredi
 
-    /**
-     * Générer les séances pour un emploi du temps spécifique
-     */
-    private function genererSeancesPourEmploi(EmploiDuTemps $emploi, Carbon $lundi, Carbon $vendredi): array
-    {
-        $seancesCreees = 0;
-        $seancesExistentes = 0;
+        // VÉRIFICATION IMPORTANTE : Vérifier si l'emploi du temps est applicable à cette semaine
+        $emploiDebut = Carbon::parse($emploi->date_debut_semaine);
+        $emploiFin = Carbon::parse($emploi->date_fin_semaine);
 
-        // Convertir le jour de la semaine en anglais pour Carbon
-        $jourAnglais = $this->convertirJourFrancaisVersAnglais($emploi->jour_semaine);
-        
-        // Trouver la date du jour de la semaine dans la période
-        $dateSeance = $lundi->copy()->next($jourAnglais);
-        
-        // Si la date est après vendredi, on prend le lundi suivant
-        if ($dateSeance->gt($vendredi)) {
-            $dateSeance = $lundi->copy()->next($jourAnglais);
+        // L'emploi est applicable si la semaine sélectionnée est dans la période de l'emploi du temps
+        if (!($debutSemaine >= $emploiDebut && $debutSemaine <= $emploiFin)) {
+            return collect(); // Emploi non applicable à cette semaine
         }
 
-        // Vérifier si une séance existe déjà pour cette date et cet emploi
+        // Déterminer la date de la séance selon le jour de la semaine
+        $jourSemaine = strtolower($emploi->jour_semaine);
+        $dateSeance = $debutSemaine->copy();
+
+        switch ($jourSemaine) {
+            case 'lundi':
+                $dateSeance->addDays(0);
+                break;
+            case 'mardi':
+                $dateSeance->addDays(1);
+                break;
+            case 'mercredi':
+                $dateSeance->addDays(2);
+                break;
+            case 'jeudi':
+                $dateSeance->addDays(3);
+                break;
+            case 'vendredi':
+                $dateSeance->addDays(4);
+                break;
+            default:
+                return collect();
+        }
+
+        // Vérifier si la séance existe déjà
         $seanceExistante = Seance::where('classe_id', $emploi->classe_id)
             ->where('module_id', $emploi->module_id)
             ->where('enseignant_id', $emploi->enseignant_id)
-            ->whereDate('date_debut', $dateSeance)
-            ->where('heure_debut', $emploi->heure_debut)
+            ->whereDate('date_debut', $dateSeance->format('Y-m-d'))
+            ->whereTime('date_debut', $emploi->heure_debut)
             ->first();
 
         if ($seanceExistante) {
-            $seancesExistentes++;
-            return ['creees' => 0, 'existantes' => 1];
+            return collect([$seanceExistante]);
         }
 
         // Créer la nouvelle séance
         $dateDebut = $dateSeance->copy()->setTimeFromTimeString($emploi->heure_debut);
         $dateFin = $dateSeance->copy()->setTimeFromTimeString($emploi->heure_fin);
 
-        Seance::create([
+        $seance = Seance::create([
             'classe_id' => $emploi->classe_id,
             'module_id' => $emploi->module_id,
             'enseignant_id' => $emploi->enseignant_id,
             'date_debut' => $dateDebut,
             'date_fin' => $dateFin,
-            'type' => $emploi->type,
             'salle' => $emploi->salle,
+            'type' => $emploi->type,
+            'etat' => 'normale'
         ]);
 
-        $seancesCreees++;
-        
-        return ['creees' => 1, 'existantes' => 0];
+        return collect([$seance]);
     }
 
     /**
-     * Convertir un jour français vers anglais pour Carbon
+     * Génère toutes les séances pour la semaine courante
      */
-    private function convertirJourFrancaisVersAnglais(string $jourFrancais): string
+    public function genererSeancesSemaine($semaine = null)
     {
-        $conversion = [
-            'lundi' => Carbon::MONDAY,
-            'mardi' => Carbon::TUESDAY,
-            'mercredi' => Carbon::WEDNESDAY,
-            'jeudi' => Carbon::THURSDAY,
-            'vendredi' => Carbon::FRIDAY,
-            'samedi' => Carbon::SATURDAY,
-            'dimanche' => Carbon::SUNDAY,
-        ];
+        $dateSemaine = $semaine ? Carbon::parse($semaine) : Carbon::now();
+        $debutSemaine = $dateSemaine->copy()->startOfWeek(1);
+        $finSemaine = $dateSemaine->copy()->endOfWeek(5);
 
-        return $conversion[strtolower($jourFrancais)] ?? Carbon::MONDAY;
-    }
-
-    /**
-     * Nettoyer les séances passées (optionnel)
-     */
-    public function nettoyerSeancesPassees(): int
-    {
-        $seancesSupprimees = Seance::where('date_debut', '<', Carbon::now()->subDays(30))
-            ->whereDoesntHave('presences')
-            ->delete();
-
-        return $seancesSupprimees;
-    }
-
-    /**
-     * Vérifier les conflits d'emploi du temps
-     */
-    public function verifierConflits(): array
-    {
-        $conflits = [];
-
-        $emploisDuTemps = EmploiDuTemps::with(['classe', 'enseignant'])
+        // MODIFICATION : Récupérer TOUS les emplois du temps actifs ET publiés
+        // Peu importe leur date de semaine, pour conserver les cours assignés par les coordinateurs
+        $emplois = EmploiDuTemps::with(['classe', 'module', 'enseignant'])
             ->where('est_actif', true)
-            ->get()
-            ->groupBy(['classe_id', 'jour_semaine']);
+            ->where('est_publie', true)
+            ->get();
 
-        foreach ($emploisDuTemps as $classeId => $emploisParJour) {
-            foreach ($emploisParJour as $jour => $emplois) {
-                if ($emplois->count() > 1) {
-                    // Vérifier les chevauchements d'horaires
-                    $emplois = $emplois->sortBy('heure_debut');
-                    
-                    for ($i = 0; $i < $emplois->count() - 1; $i++) {
-                        $emploi1 = $emplois[$i];
-                        $emploi2 = $emplois[$i + 1];
-                        
-                        if ($this->horairesSeChevauchent($emploi1, $emploi2)) {
-                            $conflits[] = [
-                                'type' => 'chevauchement',
-                                'classe' => $emploi1->classe->nom,
-                                'jour' => $jour,
-                                'emploi1' => $emploi1,
-                                'emploi2' => $emploi2,
-                                'message' => "Chevauchement d'horaires détecté"
-                            ];
-                        }
-                    }
-                }
-            }
+        $seancesCreees = collect();
+
+        foreach ($emplois as $emploi) {
+            $seances = $this->genererSeancesPourEmploi($emploi, $semaine);
+            $seancesCreees = $seancesCreees->merge($seances);
         }
 
-        return $conflits;
+        return $seancesCreees;
     }
 
     /**
-     * Vérifier si deux horaires se chevauchent
+     * Génère les séances pour une classe spécifique
      */
-    private function horairesSeChevauchent(EmploiDuTemps $emploi1, EmploiDuTemps $emploi2): bool
+    public function genererSeancesPourClasse($classeId, $semaine = null)
     {
-        $debut1 = Carbon::parse($emploi1->heure_debut);
-        $fin1 = Carbon::parse($emploi1->heure_fin);
-        $debut2 = Carbon::parse($emploi2->heure_debut);
-        $fin2 = Carbon::parse($emploi2->heure_fin);
+        // MODIFICATION : Récupérer TOUS les emplois du temps actifs ET publiés pour cette classe
+        // Peu importe leur date de semaine, pour conserver les cours assignés par les coordinateurs
+        $emplois = EmploiDuTemps::with(['classe', 'module', 'enseignant'])
+            ->where('classe_id', $classeId)
+            ->where('est_actif', true)
+            ->where('est_publie', true)
+            ->get();
 
-        return $debut1 < $fin2 && $debut2 < $fin1;
+        $seancesCreees = collect();
+
+        foreach ($emplois as $emploi) {
+            $seances = $this->genererSeancesPourEmploi($emploi, $semaine);
+            $seancesCreees = $seancesCreees->merge($seances);
+        }
+
+        return $seancesCreees;
     }
-
-    /**
-     * Obtenir les statistiques de génération
-     */
-    public function getStatistiquesGeneration(): array
-    {
-        $semaineActuelle = Carbon::now()->startOfWeek(Carbon::MONDAY);
-        $semaineProchaine = $semaineActuelle->copy()->addWeek();
-
-        return [
-            'seances_semaine_actuelle' => Seance::whereBetween('date_debut', [
-                $semaineActuelle, 
-                $semaineActuelle->copy()->endOfWeek()
-            ])->count(),
-            'seances_semaine_prochaine' => Seance::whereBetween('date_debut', [
-                $semaineProchaine, 
-                $semaineProchaine->copy()->endOfWeek()
-            ])->count(),
-            'emplois_actifs' => EmploiDuTemps::where('est_actif', true)->count(),
-            'derniere_generation' => Seance::max('created_at'),
-        ];
-    }
-} 
+}
