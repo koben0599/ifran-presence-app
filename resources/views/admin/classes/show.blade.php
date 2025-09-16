@@ -35,10 +35,9 @@
             <div class="bg-blue-50 rounded-2xl p-6 flex flex-col items-center shadow">
                 <h3 class="text-lg font-semibold text-blue-800 mb-2">Coordinateur</h3>
                 @if($classe->coordinateurs->count())
-                    @php $coord = $classe->coordinateurs->first(); @endphp
-                    <img src="{{ $coord->profile_photo_url }}" alt="Photo" class="w-16 h-16 rounded-full border-4 border-blue-200 mb-2 object-cover shadow">
-                    <p class="text-blue-800 font-bold">{{ $coord->prenom }} {{ $coord->nom }}</p>
-                    <p class="text-xs text-gray-500">{{ $coord->email }}</p>
+                    <img src="{{ $classe->coordinateurs->first()->profile_photo_url }}" alt="Photo" class="w-16 h-16 rounded-full border-4 border-blue-200 mb-2 object-cover shadow">
+                    <p class="text-blue-800 font-bold">{{ $classe->coordinateurs->first()->prenom }} {{ $classe->coordinateurs->first()->nom }}</p>
+                    <p class="text-xs text-gray-500">{{ $classe->coordinateurs->first()->email }}</p>
                 @else
                     <div class="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center text-2xl text-blue-400 mb-2">?</div>
                     <p class="text-blue-400 italic">Non assigné</p>
@@ -196,7 +195,7 @@
             </div>
         </div>
 
-        
+
     </div>
 </div>
-@endsection 
+@endsection

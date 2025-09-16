@@ -28,10 +28,10 @@
     new Chart(document.getElementById('moduleChart'), {
         type: 'bar',
         data: {
-            labels: {!! json_encode(array_keys($data['presenceParModule']->toArray())) !!},
+            labels: @json($labelsModules),
             datasets: [{
                 label: 'Taux de présence (%)',
-                data: {!! json_encode(array_values($data['presenceParModule']->toArray())) !!},
+                data: @json($dataModules),
                 backgroundColor: 'rgba(54, 162, 235, 0.5)',
                 borderColor: 'rgba(54, 162, 235, 1)',
                 borderWidth: 1
@@ -51,10 +51,10 @@
     new Chart(document.getElementById('monthlyChart'), {
         type: 'line',
         data: {
-            labels: {!! json_encode(array_keys($data['evolutionMensuelle']->toArray())) !!},
+            labels: @json($labelsMensuelles),
             datasets: [{
                 label: 'Présences par mois',
-                data: {!! json_encode(array_values($data['evolutionMensuelle']->toArray())) !!},
+                data: @json($dataMensuelles),
                 fill: false,
                 borderColor: 'rgb(75, 192, 192)',
                 tension: 0.1

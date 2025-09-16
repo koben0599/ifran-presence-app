@@ -7,14 +7,14 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-4 sm:space-y-0">
         <div>
             <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold mb-2">Tableau de bord</h1>
-            <p class="text-blue-100 text-base sm:text-lg">Bienvenue, {{ Auth::user()->prenom ?? Auth::user()->name }} !</p>
+            <p class="text-blue-100 text-base sm:text-lg">Bienvenue, {{ $user->prenom ?? $user->name }} !</p>
             <div class="flex flex-col sm:flex-row sm:items-center mt-4 space-y-2 sm:space-y-0 sm:space-x-4">
                 <div class="flex items-center space-x-2">
                     <div class="w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>
                     <span class="text-sm">En ligne</span>
                 </div>
                 <span class="hidden sm:inline text-sm text-blue-200">•</span>
-                <span class="text-sm text-blue-200 capitalize">{{ Auth::user()->role }}</span>
+                <span class="text-sm text-blue-200 capitalize">{{ $user->role }}</span>
             </div>
         </div>
         <div class="hidden sm:block">
@@ -42,7 +42,7 @@
         @endif
 
 <!-- Cartes d'action selon le rôle -->
-@php $user = Auth::user(); @endphp
+
 
         @if($user->isAdmin())
     <!-- Dashboard Admin -->

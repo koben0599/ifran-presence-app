@@ -55,7 +55,54 @@ class CoordinateurController extends Controller
             $seancesQuery->whereDate('date_debut', $request->date);
         }
 
+        if ($request->filled('search')) {
+            $term = strtolower($request->search);
+            $seancesQuery->where(function ($q) use ($term) {
+                $q->whereHas('module', function ($qq) use ($term) {
+                    $qq->whereRaw('LOWER(nom) LIKE ?', ['%' . $term . '%'])
+                       ->orWhereRaw('LOWER(code) LIKE ?', ['%' . $term . '%']);
+                })
+                ->orWhereHas('classe', function ($qq) use ($term) {
+                    $qq->whereRaw('LOWER(nom) LIKE ?', ['%' . $term . '%']);
+                })
+                ->orWhereHas('enseignant', function ($qq) use ($term) {
+                    $qq->whereRaw('LOWER(prenom) LIKE ?', ['%' . $term . '%'])
+                       ->orWhereRaw('LOWER(nom) LIKE ?', ['%' . $term . '%']);
+                })
+                ->orWhereRaw('LOWER(type) LIKE ?', ['%' . $term . '%']);
+            });
+        }
+
         $seances = $seancesQuery->orderBy('date_debut', 'asc')->get();
+
+        // Préparer les indicateurs pour la vue (évite la logique dans Blade)
+        $seances = $seances->map(function ($seance) use ($periode, $now) {
+            $debut = \Carbon\Carbon::parse($seance->date_debut);
+            $fin = \Carbon\Carbon::parse($seance->date_fin);
+
+            $etat = '';
+            $saisiePossible = false;
+            if ($periode === 'avenir') {
+                $etat = 'À venir';
+            } elseif ($periode === 'en_cours') {
+                $etat = 'En cours';
+                $saisiePossible = true;
+            } elseif ($periode === 'precedent') {
+                $etat = 'Précédente';
+                if ($now->diffInDays($debut, false) <= 14 && $now->greaterThan($fin)) {
+                    $saisiePossible = true;
+                }
+            }
+
+            $seance->setAttribute('etat', $etat);
+            $seance->setAttribute('saisie_possible', $saisiePossible);
+            $seance->setAttribute('expiree', ($periode === 'precedent' && $now->diffInDays($debut, false) > 14));
+            $seance->setAttribute('is_today', $debut->isToday());
+            $seance->setAttribute('presence_saisie', $seance->presences && $seance->presences->count() > 0);
+            $seance->setAttribute('can_saisir', in_array($seance->type, ['elearning', 'workshop']));
+
+            return $seance;
+        });
 
         $startOfWeek = now()->startOfWeek();
         $endOfWeek = now()->endOfWeek();

@@ -123,14 +123,7 @@
                                     </td>
                                     @foreach(['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'] as $jour)
                                         <td class="px-6 py-4 whitespace-nowrap">
-                                            @php
-                                                $emploi = null;
-                                                // Chercher dans les emplois pour ce jour
-                                                if (isset($data['emplois_par_jour'][$jour])) {
-                                                    // Chercher un emploi qui commence à 09:00 (matin)
-                                                    $emploi = $data['emplois_par_jour'][$jour]->where('heure_debut', '09:00:00')->first();
-                                                }
-                                            @endphp
+                                            @php $emploi = $data['emplois_par_creneau'][$jour]['09:00:00'] ?? null; @endphp
                                             @if($emploi)
                                                 <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
                                                     <div class="font-medium text-blue-900">{{ $emploi->module->nom ?? 'Module non défini' }}</div>
@@ -158,14 +151,8 @@
                                     </td>
                                     @foreach(['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'] as $jour)
                                         <td class="px-6 py-4 whitespace-nowrap">
-                                            @php
-                                                $emploi = null;
-                                                // Chercher dans les emplois pour ce jour
-                                                if (isset($data['emplois_par_jour'][$jour])) {
-                                                    // Chercher spécifiquement un emploi pour l'après-midi (14:00)
-                                                    $emploi = $data['emplois_par_jour'][$jour]->where('heure_debut', '14:00:00')->first();
-                                                }
-                                            @endphp
+                                           
+                                            @php $emploi = $data['emplois_par_creneau'][$jour]['14:00:00'] ?? null; @endphp
                                             @if($emploi)
                                                 <div class="bg-green-50 border border-green-200 rounded-lg p-3">
                                                     <div class="font-medium text-green-900">{{ $emploi->module->nom ?? 'Module non défini' }}</div>

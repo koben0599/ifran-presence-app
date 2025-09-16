@@ -60,11 +60,18 @@ class EnseignantController extends Controller
             ->get();
 
         // Récupérer les séances futures pour la section "Mes prochaines séances"
+        $now = now();
         $seancesFutures = $enseignant->seancesEnseignant()
             ->with(['module', 'classe'])
-            ->where('date_debut', '>=', now())
+            ->where('date_debut', '>=', $now)
             ->orderBy('date_debut', 'asc')
-            ->get();
+            ->get()
+            ->map(function($seance) use ($enseignant, $now) {
+                $dateDebut = \Carbon\Carbon::parse($seance->date_debut);
+                $seance->has_begun = $dateDebut <= $now;
+                $seance->can_saisir = $enseignant->isEnseignant() && $seance->type === 'presentiel' && $seance->has_begun;
+                return $seance;
+            });
 
         // Statistiques de présence par classe
         $stats = [];
@@ -84,7 +91,78 @@ class EnseignantController extends Controller
             ];
         }
 
-        return view('enseignant.dashboard', compact('seancesParClasse', 'classes', 'seances', 'seancesFutures', 'stats'));
+        // Taux moyen (pré-calcul pour éviter la logique en Blade)
+        $totalPresences = 0;
+        $totalPresents = 0;
+        foreach ($stats as $stat) {
+            $totalPresences += $stat['total'];
+            $totalPresents += $stat['present'];
+        }
+        $tauxMoyen = $totalPresences > 0 ? round(($totalPresents / $totalPresences) * 100) : 0;
+
+        // Étudiants à risque (< 40% sur les séances de l'enseignant)
+        $etudiantsRisque = [];
+        $seancesIds = $enseignant->seancesEnseignant()->pluck('id');
+        if ($seancesIds->isNotEmpty()) {
+            $etudiants = User::where('role', 'etudiant')
+                ->whereHas('presencesEtudiant', function ($query) use ($seancesIds) {
+                    $query->whereIn('seance_id', $seancesIds);
+                })
+                ->with([
+                    'presencesEtudiant' => function ($query) use ($seancesIds) {
+                        $query->whereIn('seance_id', $seancesIds);
+                    },
+                    'classe',
+                ])
+                ->get();
+
+            foreach ($etudiants as $etudiant) {
+                $presencesCount = $etudiant->presencesEtudiant->count();
+                $presentsCount = $etudiant->presencesEtudiant->where('statut', 'present')->count();
+                $taux = $presencesCount > 0 ? ($presentsCount / $presencesCount) * 100 : 100;
+                if ($taux < 40) {
+                    $etudiantsRisque[] = [
+                        'etudiant' => $etudiant,
+                        'taux' => round($taux, 2),
+                        'classe' => $etudiant->classe->nom ?? 'Non définie',
+                    ];
+                }
+            }
+        }
+
+        // Emploi du temps hebdomadaire groupé avec indicateurs
+        $startOfWeek = now()->startOfWeek();
+        $endOfWeek = now()->endOfWeek();
+        $joursSemaine = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'];
+        $emploisDuTemps = EmploiDuTemps::with(['module', 'classe'])
+            ->where('enseignant_id', $enseignant->id)
+            ->where('est_publie', true)
+            ->where('est_actif', true)
+            ->where('date_debut_semaine', '<=', $endOfWeek)
+            ->where('date_fin_semaine', '>=', $startOfWeek)
+            ->orderByRaw("FIELD(jour_semaine, 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi')")
+            ->orderBy('heure_debut')
+            ->get()
+            ->map(function ($emploi) use ($joursSemaine, $startOfWeek) {
+                $indexJour = array_search($emploi->jour_semaine, $joursSemaine);
+                $jourDate = $startOfWeek->copy()->addDays($indexJour !== false ? $indexJour : 0);
+                $heureDebut = \Carbon\Carbon::parse($emploi->heure_debut);
+                $heureFin = \Carbon\Carbon::parse($emploi->heure_fin);
+                $maintenant = now();
+                $emploi->jour_date = $jourDate;
+                $emploi->jour_is_today = $jourDate->isToday();
+                $emploi->jour_is_past = $jourDate->isPast() && !$jourDate->isToday();
+                $emploi->peut_saisir = $emploi->jour_is_today
+                    && $maintenant->between($heureDebut->copy()->subMinutes(15), $heureFin->copy()->addMinutes(15))
+                    && $emploi->type === 'presentiel';
+                return $emploi;
+            })
+            ->groupBy('jour_semaine');
+
+        return view('enseignant.dashboard', compact(
+            'seancesParClasse', 'classes', 'seances', 'seancesFutures', 'stats', 'tauxMoyen',
+            'etudiantsRisque', 'emploisDuTemps', 'joursSemaine'
+        ));
     }
 
     public function presences(Request $request)

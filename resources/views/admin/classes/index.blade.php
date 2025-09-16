@@ -58,12 +58,8 @@
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 @if($classe->coordinateurs->count())
-                                    @php $coord = $classe->coordinateurs->first(); @endphp
                                     <div class="flex items-center gap-2">
-                                        <span class="inline-block w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold">
-                                            {{ strtoupper(substr($coord->prenom,0,1)) }}{{ strtoupper(substr($coord->nom,0,1)) }}
-                                        </span>
-                                        <span class="font-medium text-blue-800">{{ $coord->prenom }} {{ $coord->nom }}</span>
+                                        <span class="font-medium text-blue-800">{{ $classe->coordinateurs->first()->prenom }} {{ $classe->coordinateurs->first()->nom }}</span>
                                     </div>
                                 @else
                                     <span class="italic text-gray-400">Non assigné</span>
@@ -154,4 +150,4 @@ Questions d'amélioration possibles :
 - Afficher le taux de présence par étudiant ?
 - Ajouter un bouton pour envoyer un email à tous les étudiants d'une classe ?
 - Ajouter la pagination si beaucoup de classes ?
---> 
+-->

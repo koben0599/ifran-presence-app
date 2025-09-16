@@ -106,7 +106,36 @@ class StatistiqueController extends Controller
             }
         }
 
-        return view('admin.statistiques', compact('presenceParEtudiant', 'presenceParClasse', 'volumeCours'));
+        // Préparation des tableaux pour la vue (évite la logique dans Blade)
+        $labelsEtudiants = array_column($presenceParEtudiant, 'nom');
+        $dataEtudiants = array_column($presenceParEtudiant, 'taux');
+        $bgColorsEtudiants = array_map(function ($item) {
+            if ($item['taux'] >= 85) return 'rgba(34, 197, 94, 0.8)';
+            if ($item['taux'] >= 70) return 'rgba(59, 130, 246, 0.8)';
+            if ($item['taux'] >= 50) return 'rgba(245, 158, 11, 0.8)';
+            return 'rgba(239, 68, 68, 0.8)';
+        }, $presenceParEtudiant);
+        $borderColorsEtudiants = array_map(function ($item) {
+            if ($item['taux'] >= 85) return 'rgb(34, 197, 94)';
+            if ($item['taux'] >= 70) return 'rgb(59, 130, 246)';
+            if ($item['taux'] >= 50) return 'rgb(245, 158, 11)';
+            return 'rgb(239, 68, 68)';
+        }, $presenceParEtudiant);
+
+        $labelsClasses = array_column($presenceParClasse, 'classe');
+        $dataClasses = array_column($presenceParClasse, 'taux');
+
+        // Uniformisation des clés de volume pour correspondre à la vue
+        $volume = [
+            'presentiel' => $volumeCours['presentiel'] ?? 0,
+            'e-learning' => $volumeCours['e-learning'] ?? ($volumeCours['elearning'] ?? 0),
+            'workshop' => $volumeCours['workshop'] ?? 0,
+        ];
+
+        return view('admin.statistiques', compact(
+            'labelsEtudiants', 'dataEtudiants', 'bgColorsEtudiants', 'borderColorsEtudiants',
+            'labelsClasses', 'dataClasses', 'volume'
+        ));
     }
 
     private function statistiquesCoordinateur()
@@ -184,6 +213,8 @@ class StatistiqueController extends Controller
             }
 
             $presencesParClasse[] = [
+
+
                 'classe' => $classe->nom,
                 'taux' => $count > 0 ? round($totalTaux / $count, 2) : 0
             ];
@@ -196,7 +227,36 @@ class StatistiqueController extends Controller
             'workshop' => Seance::whereIn('classe_id', $classeIds)->where('type', 'workshop')->count()
         ];
 
-        return view('coordinateur.statistiques', compact('stats', 'presencesParEtudiant', 'presencesParClasse', 'volumeCours'));
+        // Préparation des données pour la vue (évite la logique dans Blade)
+        $labelsEtudiants = array_column($presencesParEtudiant, 'nom');
+        $dataEtudiants = array_column($presencesParEtudiant, 'taux');
+        $bgColorsEtudiants = array_map(function ($item) {
+            if ($item['taux'] >= 85) return 'rgba(34, 197, 94, 0.8)';
+            if ($item['taux'] >= 70) return 'rgba(59, 130, 246, 0.8)';
+            if ($item['taux'] >= 50) return 'rgba(245, 158, 11, 0.8)';
+            return 'rgba(239, 68, 68, 0.8)';
+        }, $presencesParEtudiant);
+        $borderColorsEtudiants = array_map(function ($item) {
+            if ($item['taux'] >= 85) return 'rgb(34, 197, 94)';
+            if ($item['taux'] >= 70) return 'rgb(59, 130, 246)';
+            if ($item['taux'] >= 50) return 'rgb(245, 158, 11)';
+            return 'rgb(239, 68, 68)';
+        }, $presencesParEtudiant);
+
+        $labelsClasses = array_column($presencesParClasse, 'classe');
+        $dataClasses = array_column($presencesParClasse, 'taux');
+
+        $volume = [
+            'presentiel' => $volumeCours['presentiel'] ?? 0,
+            'e-learning' => $volumeCours['e-learning'] ?? ($volumeCours['elearning'] ?? 0),
+            'workshop' => $volumeCours['workshop'] ?? 0,
+        ];
+
+        return view('coordinateur.statistiques', compact(
+            'stats',
+            'labelsEtudiants', 'dataEtudiants', 'bgColorsEtudiants', 'borderColorsEtudiants',
+            'labelsClasses', 'dataClasses', 'volume'
+        ));
     }
 
     private function statistiquesEnseignant()
@@ -651,5 +711,60 @@ class StatistiqueController extends Controller
             })->count();
 
         return round(($present / $total) * 100, 2);
+    }
+
+    public function show(User $etudiant)
+    {
+        // Présence par module (% par module pour l'étudiant)
+        $presences = Presence::with('seance.module')
+            ->where('etudiant_id', $etudiant->id)
+            ->get();
+
+        $parModule = [];
+        foreach ($presences as $presence) {
+            $moduleNom = $presence->seance->module->nom ?? 'N/A';
+            if (!isset($parModule[$moduleNom])) {
+                $parModule[$moduleNom] = ['total' => 0, 'present' => 0];
+            }
+            $parModule[$moduleNom]['total']++;
+            if ($presence->statut === 'present') {
+                $parModule[$moduleNom]['present']++;
+            }
+        }
+        $labelsModules = array_keys($parModule);
+        $dataModules = array_map(function ($m) {
+            return $m['total'] > 0 ? round(($m['present'] / $m['total']) * 100, 1) : 0;
+        }, array_values($parModule));
+
+        // Évolution mensuelle (nombre de présences par mois)
+        $parMois = [];
+        foreach ($presences as $presence) {
+            $mois = Carbon::parse($presence->date)->format('Y-m');
+            if (!isset($parMois[$mois])) {
+                $parMois[$mois] = 0;
+            }
+            if ($presence->statut === 'present') {
+                $parMois[$mois]++;
+            }
+        }
+        ksort($parMois);
+        $labelsMensuelles = array_keys($parMois);
+        $dataMensuelles = array_values($parMois);
+
+        // Répartition des types
+        $repartitionTypes = [
+            'present' => $presences->where('statut', 'present')->count(),
+            'retard' => $presences->where('statut', 'retard')->count(),
+            'absent' => $presences->where('statut', 'absent')->count(),
+        ];
+
+        return view('statistiques.show', [
+            'etudiant' => $etudiant,
+            'labelsModules' => $labelsModules,
+            'dataModules' => $dataModules,
+            'labelsMensuelles' => $labelsMensuelles,
+            'dataMensuelles' => $dataMensuelles,
+            'repartitionTypes' => $repartitionTypes,
+        ]);
     }
 }

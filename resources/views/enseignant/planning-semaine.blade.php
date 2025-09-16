@@ -87,16 +87,7 @@
 
     <!-- Grille du planning moderne -->
     <div class="grid grid-cols-1 md:grid-cols-5 gap-6">
-        @php
-            $joursFrancais = [
-                'Monday' => 'Lundi',
-                'Tuesday' => 'Mardi',
-                'Wednesday' => 'Mercredi',
-                'Thursday' => 'Jeudi',
-                'Friday' => 'Vendredi'
-            ];
-            $jourCourant = \Carbon\Carbon::now()->englishDayOfWeek;
-        @endphp
+        @php /* supprimé: déplacé en contrôleur */ @endphp
 
         @foreach($joursSemaine as $jour)
         <div class="bg-white rounded-2xl shadow-lg overflow-hidden relative border border-gray-100 flex flex-col min-h-[320px]">
@@ -115,15 +106,7 @@
 
             <!-- Créneaux matin et après-midi -->
             <div class="p-4 flex-1 flex flex-col gap-4">
-                @php
-                    $seancesJour = $planningOrganise[$jour] ?? collect();
-                    $seancesJour = $seancesJour->sortBy('date_debut');
-                    // Créneaux fixes selon les besoins
-                    $creneaux = [
-                        'Matin' => ['09:00:00', '12:00:00'],
-                        'Après-midi' => ['14:00:00', '17:00:00'],
-                    ];
-                @endphp
+                @php /* supprimé: déplacé en contrôleur */ @endphp
                 @foreach($creneaux as $label => [$heureDebut, $heureFin])
                 <div class="bg-gray-100 rounded-xl p-3 flex flex-col gap-2">
                     <div class="flex items-center gap-2 mb-1">

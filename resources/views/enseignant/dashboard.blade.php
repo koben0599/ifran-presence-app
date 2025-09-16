@@ -7,7 +7,7 @@
         <div class="flex items-center justify-between">
             <div>
                 <h1 class="text-3xl font-bold text-gray-900">Tableau de Bord</h1>
-                <p class="text-gray-600 mt-2">Bienvenue, {{ auth()->user()->nom }} {{ auth()->user()->prenom }}</p>
+                <p class="text-gray-600 mt-2">Bienvenue, {{ $user->nom }} {{ $user->prenom }}</p>
             </div>
             <div class="flex items-center space-x-4">
                 <div class="text-right">
@@ -56,15 +56,6 @@
                 <div>
                     <p class="text-purple-100 text-sm">Taux de présence</p>
                     <p class="text-3xl font-bold">
-                        @php
-                            $totalPresences = 0;
-                            $totalPresents = 0;
-                            foreach($stats as $stat) {
-                                $totalPresences += $stat['total'];
-                                $totalPresents += $stat['present'];
-                            }
-                            $tauxMoyen = $totalPresences > 0 ? round(($totalPresents / $totalPresences) * 100) : 0;
-                        @endphp
                         {{ $tauxMoyen }}%
                     </p>
                 </div>
@@ -138,13 +129,7 @@
                         </div>
                     </div>
                     <div class="flex items-center space-x-2">
-                        @php
-                            $dateDebut = \Carbon\Carbon::parse($seance->date_debut);
-                            $now = \Carbon\Carbon::now();
-                            $canSaisir = auth()->user()->isEnseignant() && $seance->type === 'presentiel' && $dateDebut <= $now;
-                        @endphp
-
-                        @if($canSaisir)
+                        @if($seance->can_saisir)
                             <a href="{{ route('seances.saisie', $seance->id) }}"
                                class="bg-blue-600 text-white text-xs px-3 py-1 rounded-lg hover:bg-blue-700 transition-colors">
                                 Saisir
@@ -152,7 +137,7 @@
                         @endif
 
                         {{-- Icône "Voir" seulement pour les séances qui ont commencé --}}
-                        @if($dateDebut <= $now)
+                        @if($seance->has_begun)
                             <a href="{{ route('seances.saisie', $seance->id) }}"
                                class="text-gray-400 hover:text-gray-600">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -206,41 +191,9 @@
     <div class="bg-white rounded-lg shadow p-6">
         <h2 class="text-xl font-semibold mb-4">Étudiants à risque</h2>
 
-        @php
-            $etudiantsRisque = [];
-            $enseignant = auth()->user();
 
-            // Récupérer les séances de l'enseignant
-            $seancesIds = $enseignant->seancesEnseignant()->pluck('id');
 
-            if ($seancesIds->isNotEmpty()) {
-                // Récupérer les étudiants avec leur taux de présence
-                $etudiants = \App\Models\User::where('role', 'etudiant')
-                    ->whereHas('presencesEtudiant', function($query) use ($seancesIds) {
-                        $query->whereIn('seance_id', $seancesIds);
-                    })
-                    ->with(['presencesEtudiant' => function($query) use ($seancesIds) {
-                        $query->whereIn('seance_id', $seancesIds);
-                    }, 'classe'])
-                    ->get();
-
-                foreach ($etudiants as $etudiant) {
-                    $presences = $etudiant->presencesEtudiant->count();
-                    $presents = $etudiant->presencesEtudiant->where('statut', 'present')->count();
-                    $taux = $presences > 0 ? ($presents / $presences) * 100 : 100;
-
-                    if ($taux < 40) {
-                        $etudiantsRisque[] = [
-                            'etudiant' => $etudiant,
-                            'taux' => round($taux, 2),
-                            'classe' => $etudiant->classe->nom ?? 'Non définie'
-                        ];
-                    }
-                }
-            }
-        @endphp
-
-        @if(count($etudiantsRisque) > 0)
+        @if(!empty($etudiantsRisque))
         <div class="overflow-x-auto">
             <table class="min-w-full">
                 <thead>
@@ -317,21 +270,7 @@
             </div>
         </div>
 
-        @php
-            $enseignant = auth()->user();
-            $emploisDuTemps = \App\Models\EmploiDuTemps::with(['module', 'classe'])
-                ->where('enseignant_id', $enseignant->id)
-                ->where('est_publie', true)
-                ->where('est_actif', true)
-                ->where('date_debut_semaine', '<=', \Carbon\Carbon::now()->endOfWeek())
-                ->where('date_fin_semaine', '>=', \Carbon\Carbon::now()->startOfWeek())
-                ->orderByRaw("FIELD(jour_semaine, 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi')")
-                ->orderBy('heure_debut')
-                ->get()
-                ->groupBy('jour_semaine');
 
-            $joursSemaine = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'];
-        @endphp
 
         @if($emploisDuTemps->isEmpty())
         <div class="text-center py-8">
@@ -397,18 +336,7 @@
                                 @endif
                             </div>
 
-                            @php
-                                $dateCours = \Carbon\Carbon::now()->startOfWeek()->addDays(array_search($jour, $joursSemaine));
-                                $heureDebut = \Carbon\Carbon::parse($emploi->heure_debut);
-                                $heureFin = \Carbon\Carbon::parse($emploi->heure_fin);
-                                $maintenant = \Carbon\Carbon::now();
-
-                                $peutSaisir = $dateCours->isToday() &&
-                                             $maintenant->between($heureDebut->subMinutes(15), $heureFin->addMinutes(15)) &&
-                                             $emploi->type === 'presentiel';
-                            @endphp
-
-                            @if($peutSaisir)
+                            @if($emploi->peut_saisir)
                             <div class="mt-3 pt-3 border-t border-gray-100">
                                 <a href="{{ route('seances.saisie', $emploi->id) }}"
                                    class="w-full bg-blue-600 text-white text-xs px-3 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center">
@@ -417,7 +345,7 @@
                                     </svg>
                                     Saisir présences
                                 </a>
-                            @elseif($dateCours->isPast())
+                            @elseif($emploi->jour_is_past)
                             <div class="mt-3 pt-3 border-t border-gray-100">
                                 <span class="text-xs text-gray-500 flex items-center justify-center">
                                     <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -69,7 +69,7 @@ class EmploiDuTempsController extends Controller
         if ($search) {
             $query->whereHas('module', function($q) use ($search) {
                 $q->where('nom', 'like', "%$search%")
-                  ->orWhere('code', 'like', "%$search%") ;
+                  ->orWhere('code', 'like', "%$search%");
             });
         }
         // Ajout : filtrer par la semaine sélectionnée
@@ -90,8 +90,9 @@ class EmploiDuTempsController extends Controller
         $modules = Module::all();
         $enseignants = User::where('role', 'enseignant')->get();
 
-        // Définir $joursSemaine au début de la méthode
+        // Définir $joursSemaine et $types pour la vue
         $joursSemaine = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'];
+        $types = ['presentiel' => 'Présentiel', 'elearning' => 'E-learning', 'workshop' => 'Workshop'];
 
         // Construction de $emploisParClasse pour la vue (emplois publiés de la semaine sélectionnée)
         $emploisParClasse = [];
@@ -109,9 +110,9 @@ class EmploiDuTempsController extends Controller
 
                 // Grouper les emplois par jour
                 $emploisGroupes = collect();
-                foreach ($joursSemaine as $jour) {
-                    $emploisGroupes[$jour] = $emploisClasse->filter(function($emploi) use ($jour) {
-                        return $emploi->jour_semaine === $jour;
+                foreach ($joursSemaine as $j) {
+                    $emploisGroupes[$j] = $emploisClasse->filter(function($emploi) use ($j) {
+                        return $emploi->jour_semaine === $j;
                     });
                 }
 
@@ -136,9 +137,52 @@ class EmploiDuTempsController extends Controller
                 });
         }
 
-        return view('admin.emplois.index', compact('emplois', 'classes', 'modules', 'enseignants',
+        // Résumé visuel par jour (nombre de cours affichés)
+        $resumeSemaine = [];
+        if ($semaineDebut) {
+            foreach (['lundi','mardi','mercredi','jeudi','vendredi'] as $j) {
+                $nbEmplois = collect($emploisParClasse)
+                    ->flatMap(function($data) use ($j) {
+                        return $data['emplois']->get($j, collect());
+                    })
+                    ->count();
+                $jourMapping = ['lundi'=>1,'mardi'=>2,'mercredi'=>3,'jeudi'=>4,'vendredi'=>5];
+                $jourNum = $jourMapping[$j];
+                $dateJour = Carbon::parse($semaineDebut)->addDays($jourNum - 1);
+                $nbSeances = Seance::where('date_debut', '>=', $dateJour->copy()->startOfDay())
+                    ->where('date_debut', '<', $dateJour->copy()->endOfDay())
+                    ->count();
+                $resumeSemaine[$j] = $nbSeances > 0 ? $nbSeances : $nbEmplois;
+            }
+        }
+
+        // Totaux et compte par classe
+        $totalCoursToutesClasses = collect($emploisParClasse)
+            ->flatMap(fn($d) => $d['emplois']->flatMap(fn($c) => $c))
+            ->count();
+        $emploisCountParClasse = [];
+        foreach ($emploisParClasse as $cid => $data) {
+            $emploisCountParClasse[$cid] = $data['emplois']->flatMap(fn($c) => $c)->count();
+        }
+
+        // Périodes formatées pour l'historique (évite @php dans la vue)
+        $periodesFormatees = [];
+        foreach ($historiquesParClasse as $cid => $groupes) {
+            foreach ($groupes as $periode => $emploisGroup) {
+                [$deb, $fin] = explode('|', $periode);
+                $periodesFormatees[$cid][$periode] = [
+                    'debut' => Carbon::parse($deb)->format('d/m/Y'),
+                    'fin' => Carbon::parse($fin)->format('d/m/Y'),
+                ];
+            }
+        }
+
+        return view('admin.emplois.index', compact(
+            'emplois', 'classes', 'modules', 'enseignants',
             'search', 'classeId', 'jour', 'type', 'sort', 'direction', 'semaineDebut', 'semaineFin',
-            'emploisParClasse', 'historiquesParClasse', 'semainesPubliees', 'joursSemaine'));
+            'emploisParClasse', 'historiquesParClasse', 'semainesPubliees', 'joursSemaine', 'types',
+            'resumeSemaine', 'totalCoursToutesClasses', 'emploisCountParClasse', 'periodesFormatees'
+        ));
     }
 
     /**
@@ -150,13 +194,35 @@ class EmploiDuTempsController extends Controller
         $modules = Module::all();
         $enseignants = User::where('role', 'enseignant')->get();
         $joursSemaine = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'];
+        $periodes = ['matin', 'apres_midi'];
 
-        // Ajout : récupération des paramètres pour pré-remplir le formulaire
+        // Pré-remplissage
         $date_debut_semaine = $request->input('date_debut_semaine') ?? Carbon::now()->startOfWeek()->format('Y-m-d');
         $date_fin_semaine = $request->input('date_fin_semaine') ?? Carbon::now()->endOfWeek()->format('Y-m-d');
         $classe_id = $request->input('classe_id');
 
-        return view('admin.emplois.create', compact('classes', 'modules', 'enseignants', 'joursSemaine', 'date_debut_semaine', 'date_fin_semaine', 'classe_id'));
+        // Création d'un seul créneau ?
+        $isSingleSlot = $request->filled('jour_semaine') && $request->filled('heure_debut') && $request->filled('heure_fin');
+        $actionRoute = $isSingleSlot ? route('admin.emplois.store') : route('admin.emplois.store-semaine');
+
+        // Pré-sélection classe
+        $classePreselection = null;
+        if ($classe_id) {
+            $classePreselection = $classes->firstWhere('id', $classe_id);
+        } elseif ($request->filled('classe_id')) {
+            $classePreselection = $classes->firstWhere('id', $request->input('classe_id'));
+        }
+
+        // Pré-sélections horaires (si transmises)
+        $jourPreselection = $request->input('jour_semaine');
+        $heureDebutPreselection = $request->input('heure_debut');
+        $heureFinPreselection = $request->input('heure_fin');
+
+        return view('admin.emplois.create', compact(
+            'classes','modules','enseignants','joursSemaine','periodes',
+            'date_debut_semaine','date_fin_semaine','classe_id','classePreselection',
+            'isSingleSlot','actionRoute','jourPreselection','heureDebutPreselection','heureFinPreselection'
+        ));
     }
 
     /**

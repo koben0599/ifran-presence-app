@@ -116,6 +116,50 @@
                     @enderror
                 </div>
 
+                <!-- Section pour les coordinateurs - Sélection de plusieurs classes -->
+                <div class="w-full px-3" id="coordinateur-classes-section" style="display: none;">
+                    <label class="block uppercase tracking-wide text-gray-700 text-xs font-bold mb-2" for="classes">
+                        <svg class="inline w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        Classes à coordonner
+                    </label>
+
+                    @if($user->role === 'coordinateur' && $user->classes->count() > 0)
+                        <div class="mb-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                            <div class="flex items-center">
+                                <svg class="w-5 h-5 text-blue-600 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path>
+                                </svg>
+                                <span class="text-sm font-medium text-blue-800">Classes actuellement assignées :</span>
+                            </div>
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                @foreach($user->classes as $classe)
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                        {{ $classe->nom }}
+                                    </span>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    <div class="relative">
+                        <select class="block appearance-none w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 pr-8 rounded leading-tight focus:outline-none focus:bg-white focus:border-indigo-500"
+                                id="classes" name="classes[]" multiple>
+                            @foreach($classes as $classe)
+                                <option value="{{ $classe->id }}"
+                                    @if($user->role === 'coordinateur' && $user->classes->contains($classe->id)) selected @endif>
+                                    {{ $classe->nom }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
+                            <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"/></svg>
+                        </div>
+                    </div>
+                    <p class="text-gray-500 text-xs italic mt-1">Maintenez Ctrl (Windows) ou Cmd (Mac) pour sélectionner plusieurs classes</p>
+                </div>
+
                 <!-- Section pour les parents - Sélection des enfants -->
                 <div class="w-full px-3" id="enfants-section" style="display: none;">
                     <label class="block uppercase tracking-wide text-gray-700 text-xs font-bold mb-2" for="enfants">
@@ -210,6 +254,7 @@
 document.addEventListener('DOMContentLoaded', function() {
     const roleSelect = document.getElementById('role');
     const classeSection = document.getElementById('classe-section');
+    const coordinateurClassesSection = document.getElementById('coordinateur-classes-section');
     const enfantsSection = document.getElementById('enfants-section');
     const classeSelect = document.getElementById('classe_id');
 
@@ -218,12 +263,16 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // Masquer toutes les sections d'abord
         classeSection.style.display = 'none';
+        coordinateurClassesSection.style.display = 'none';
         enfantsSection.style.display = 'none';
 
         // Afficher les sections appropriées selon le rôle
-        if (selectedRole === 'etudiant' || selectedRole === 'coordinateur') {
+        if (selectedRole === 'etudiant') {
             classeSection.style.display = 'block';
             classeSelect.required = true;
+        } else if (selectedRole === 'coordinateur') {
+            coordinateurClassesSection.style.display = 'block';
+            classeSelect.required = false;
         } else if (selectedRole === 'parent') {
             enfantsSection.style.display = 'block';
         } else {

@@ -150,32 +150,13 @@
             <div class="bg-gray-50 px-6 py-4 border-t border-gray-200">
                 <h4 class="text-sm font-semibold text-gray-700 mb-3">Résumé des cours par semaine :</h4>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    @php
-                        $resumeSemaines = [
-                            'precedente' => ['couleur' => 'bg-yellow-100', 'texte' => 'text-yellow-800', 'label' => 'Semaine précédente'],
-                            'actuelle' => ['couleur' => 'bg-green-100', 'texte' => 'text-green-800', 'label' => 'Semaine actuelle'],
-                            'suivante' => ['couleur' => 'bg-blue-100', 'texte' => 'text-blue-800', 'label' => 'Semaine suivante']
-                        ];
-                    @endphp
-
                     @foreach($resumeSemaines as $semaine => $style)
-                        @php
-                            $emploisSemaine = $data['emplois']->filter(function($emplois, $semaineJour) use ($data, $semaine) {
-                                list($dateSemaine, $jour) = explode('|', $semaineJour);
-                                $dateSemaineObj = \Carbon\Carbon::parse($dateSemaine);
-                                return $dateSemaineObj->format('Y-m-d') === $data['semaines'][$semaine]->format('Y-m-d');
-                            });
-                            $nombreCours = $emploisSemaine->sum(function($emplois) {
-                                return $emplois->count();
-                            });
-                        @endphp
-
                         <div class="{{ $style['couleur'] }} {{ $style['texte'] }} rounded-lg p-3">
                             <div class="font-semibold text-sm">{{ $style['label'] }}</div>
                             <div class="text-xs mt-1">
                                 {{ $data['semaines'][$semaine]->format('d/m/Y') }} - {{ $data['semaines'][$semaine]->copy()->addDays(4)->format('d/m/Y') }}
                             </div>
-                            <div class="text-lg font-bold mt-2">{{ $nombreCours }} cours</div>
+                            <div class="text-lg font-bold mt-2">{{ $data['resume'][$semaine] }} cours</div>
                         </div>
                     @endforeach
                 </div>

@@ -120,71 +120,25 @@
                 </tr>
             </thead>
             <tbody>
-                @php
-                    $filteredSeances = $seances;
-                    if(request('classe')) {
-                        $filteredSeances = $filteredSeances->where('classe_id', request('classe'));
-                    }
-                    if(request('type')) {
-                        $filteredSeances = $filteredSeances->where('type', request('type'));
-                    }
-                    if(request('date')) {
-                        $filteredSeances = $filteredSeances->filter(function($s) {
-                            return \Carbon\Carbon::parse($s->date_debut)->toDateString() == request('date');
-                        });
-                    }
-                    if(request('search')) {
-                        $search = strtolower(request('search'));
-                        $filteredSeances = $filteredSeances->filter(function($s) use ($search) {
-                            return str_contains(strtolower($s->module->nom ?? ''), $search)
-                                || str_contains(strtolower($s->classe->nom ?? ''), $search)
-                                || str_contains(strtolower($s->enseignant->prenom ?? ''), $search)
-                                || str_contains(strtolower($s->enseignant->nom ?? ''), $search)
-                                || str_contains(strtolower($s->type ?? ''), $search)
-                                || str_contains(strtolower($s->module->code ?? ''), $search);
-                        });
-                    }
-                @endphp
-                @forelse($filteredSeances->sortByDesc('date_debut') as $seance)
-                    @php
-                        $now = \Carbon\Carbon::now();
-                        $debut = \Carbon\Carbon::parse($seance->date_debut);
-                        $fin = \Carbon\Carbon::parse($seance->date_fin);
-                        $diff = $now->diffInDays($debut, false);
-                        $saisiePossible = false;
-                        $etat = '';
-                        if ($periode === 'avenir') {
-                            $etat = 'À venir';
-                        } elseif ($periode === 'en_cours') {
-                            $etat = 'En cours';
-                            $saisiePossible = true;
-                        } elseif ($periode === 'precedent') {
-                            $etat = 'Précédente';
-                            if ($now->diffInDays($debut, false) <= 14 && $now->greaterThan($fin)) {
-                                $saisiePossible = true;
-                            }
-                        }
-                        $expirée = ($periode === 'precedent' && $now->diffInDays($debut, false) > 14);
-                        $isToday = $debut->isToday();
-                    @endphp
+                @forelse($seances->sortByDesc('date_debut') as $seance)
                     <tr class="hover:bg-blue-50 transition-all duration-300 animate-fade-in-up group">
                         <td class="px-2 md:px-4 py-2 flex items-center gap-2">
-                            @if($etat === 'À venir')
+                            @if($seance->etat === 'À venir')
                                 <span class="inline-block px-2 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-semibold animate-pulse">À venir</span>
-                            @elseif($etat === 'En cours')
+                            @elseif($seance->etat === 'En cours')
                                 <span class="inline-block px-2 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold animate-pulse">En cours</span>
-                                @if($isToday)
+                                @if($seance->is_today)
                                     <span class="inline-block px-2 py-1 rounded-full bg-yellow-100 text-yellow-700 text-xs font-semibold ml-1 animate-bounce">Nouveau</span>
                                 @endif
-                            @elseif($etat === 'Précédente' && !$expirée)
+                            @elseif($seance->etat === 'Précédente' && !$seance->expiree)
                                 <span class="inline-block px-2 py-1 rounded-full bg-gray-100 text-gray-700 text-xs font-semibold">Précédente</span>
-                            @elseif($expirée)
+                            @elseif($seance->expiree)
                                 <span class="inline-block px-2 py-1 rounded-full bg-red-100 text-red-700 text-xs font-semibold animate-fade-in">Expirée</span>
                             @endif
                             {{ $seance->module->nom ?? '-' }}
                         </td>
                         <td class="px-2 md:px-4 py-2">{{ $seance->classe->nom ?? '-' }}</td>
-                        <td class="px-2 md:px-4 py-2 whitespace-nowrap">{{ $debut->format('d/m/Y H:i') }}</td>
+                        <td class="px-2 md:px-4 py-2 whitespace-nowrap">{{ \Carbon\Carbon::parse($seance->date_debut)->format('d/m/Y H:i') }}</td>
                         <td class="px-2 md:px-4 py-2 whitespace-nowrap capitalize">
                             @if($seance->type === 'presentiel')
                                 <span class="inline-block px-2 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">Présentiel</span>
@@ -198,17 +152,13 @@
                         </td>
                         <td class="px-2 md:px-4 py-2">{{ $seance->enseignant->prenom ?? '-' }} {{ $seance->enseignant->nom ?? '' }}</td>
                         <td class="px-2 md:px-4 py-2 text-center">
-                            @php
-                                $presenceSaisie = $seance->presences && $seance->presences->count() > 0;
-                                $canSaisir = in_array($seance->type, ['elearning', 'workshop']);
-                            @endphp
-                            @if($presenceSaisie)
+                            @if($seance->presence_saisie)
                                 <a href="{{ route('coordinateur.seances.presences', $seance) }}" class="inline-block bg-gray-200 hover:bg-gray-300 text-gray-800 px-2 py-1 rounded text-xs md:text-sm mb-1 transition-all duration-200 hover:scale-105">Voir</a>
-                            @elseif($saisiePossible && $canSaisir)
+                            @elseif($seance->saisie_possible && $seance->can_saisir)
                                 <a href="{{ route('coordinateur.seances.presences', $seance) }}" class="inline-block bg-blue-500 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs md:text-sm mr-1 mb-1 shadow-md transform transition-all duration-200 hover:scale-105 focus:scale-105 focus:ring-2 focus:ring-blue-300">Saisir présence</a>
                             @elseif($seance->type === 'presentiel')
                                 <span class="inline-block px-2 py-1 rounded-full bg-gray-100 text-gray-500 text-xs font-semibold">Saisie réservée à l’enseignant</span>
-                            @elseif($expirée)
+                            @elseif($seance->expiree)
                                 <span class="inline-block px-2 py-1 rounded-full bg-gray-200 text-gray-500 text-xs font-semibold">Saisie expirée</span>
                             @endif
                         </td>

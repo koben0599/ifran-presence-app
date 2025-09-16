@@ -84,22 +84,12 @@ const ctxEtudiants = document.getElementById('chartEtudiants').getContext('2d');
 new Chart(ctxEtudiants, {
     type: 'bar',
     data: {
-        labels: {!! json_encode(array_column($presencesParEtudiant, 'nom')) !!},
+        labels: @json($labelsEtudiants),
         datasets: [{
             label: 'Taux de présence (%)',
-            data: {!! json_encode(array_column($presencesParEtudiant, 'taux')) !!},
-            backgroundColor: {!! json_encode(array_map(function($item) {
-                if ($item['taux'] >= 85) return 'rgba(34, 197, 94, 0.8)';
-                if ($item['taux'] >= 70) return 'rgba(59, 130, 246, 0.8)';
-                if ($item['taux'] >= 50) return 'rgba(245, 158, 11, 0.8)';
-                return 'rgba(239, 68, 68, 0.8)';
-            }, $presencesParEtudiant)) !!},
-            borderColor: {!! json_encode(array_map(function($item) {
-                if ($item['taux'] >= 85) return 'rgb(34, 197, 94)';
-                if ($item['taux'] >= 70) return 'rgb(59, 130, 246)';
-                if ($item['taux'] >= 50) return 'rgb(245, 158, 11)';
-                return 'rgb(239, 68, 68)';
-            }, $presencesParEtudiant)) !!},
+            data: @json($dataEtudiants),
+            backgroundColor: @json($bgColorsEtudiants),
+            borderColor: @json($borderColorsEtudiants),
             borderWidth: 1
         }]
     },
@@ -130,9 +120,9 @@ const ctxClasses = document.getElementById('chartClasses').getContext('2d');
 new Chart(ctxClasses, {
     type: 'doughnut',
     data: {
-        labels: {!! json_encode(array_column($presencesParClasse, 'classe')) !!},
+        labels: @json($labelsClasses),
         datasets: [{
-            data: {!! json_encode(array_column($presencesParClasse, 'taux')) !!},
+            data: @json($dataClasses),
             backgroundColor: [
                 'rgba(34, 197, 94, 0.8)',
                 'rgba(59, 130, 246, 0.8)',
@@ -177,11 +167,7 @@ new Chart(ctxVolume, {
     data: {
         labels: ['Présentiel', 'E-learning', 'Workshop'],
         datasets: [{
-            data: [
-                {{ $volumeCours['presentiel'] ?? 0 }},
-                {{ $volumeCours['e-learning'] ?? 0 }},
-                {{ $volumeCours['workshop'] ?? 0 }}
-            ],
+            data: @json([$volume['presentiel'] ?? 0, $volume['e-learning'] ?? 0, $volume['workshop'] ?? 0]),
             backgroundColor: [
                 'rgba(34, 197, 94, 0.8)',
                 'rgba(59, 130, 246, 0.8)',

@@ -244,6 +244,8 @@ class AdminController extends Controller
             'email' => 'required|email|unique:users,email,' . $user->id,
             'role' => 'required|in:admin,coordinateur,enseignant,etudiant,parent',
             'classe_id' => 'nullable|exists:classes,id',
+            'classes' => 'nullable|array',
+            'classes.*' => 'exists:classes,id',
             'password' => 'nullable|string|min:8',
             'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
             'enfants' => 'nullable|array',
@@ -271,10 +273,17 @@ class AdminController extends Controller
         }
 
         // Gestion des relations selon le rôle
-        if ($request->role === 'etudiant' || $request->role === 'coordinateur') {
-            // Assigner la classe via la table pivot
+        if ($request->role === 'etudiant') {
+            // Pour les étudiants, une seule classe
             if ($request->filled('classe_id')) {
                 $user->classes()->sync([$request->classe_id]);
+            } else {
+                $user->classes()->detach();
+            }
+        } elseif ($request->role === 'coordinateur') {
+            // Pour les coordinateurs, plusieurs classes possibles
+            if ($request->filled('classes')) {
+                $user->classes()->sync($request->classes);
             } else {
                 $user->classes()->detach();
             }

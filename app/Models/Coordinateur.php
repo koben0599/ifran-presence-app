@@ -9,7 +9,7 @@ class Coordinateur extends User
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
-        $this->role = 'cosordinateur';
+        $this->role = 'coordinateur';
     }
 
     public function classes(): BelongsToMany

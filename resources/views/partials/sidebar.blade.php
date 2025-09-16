@@ -1,7 +1,7 @@
 <aside class="bg-white shadow-lg w-64 min-h-screen fixed left-0 top-16 z-10 transform transition-transform duration-300 ease-in-out overflow-y-auto" id="sidebar" style="max-height: calc(100vh - 4rem);">
     <div class="p-4 sm:p-6">
         <!-- Profil utilisateur -->
-        @php $user = Auth::user(); @endphp
+
         <div class="flex items-center space-x-3 mb-6 sm:mb-8 p-3 sm:p-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl">
             <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-r from-blue-400 to-purple-500 flex items-center justify-center text-white font-bold text-sm sm:text-lg shadow-lg overflow-hidden">
                 <img src="{{ $user->profile_photo_url }}" alt="Photo profil" class="w-full h-full rounded-full object-cover" onerror="this.style.display='none';this.parentNode.innerHTML='{{ $user->initials }}';">

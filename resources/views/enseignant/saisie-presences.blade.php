@@ -64,7 +64,7 @@
         </div>
     </div>
 
-@php $isEnseignant = auth()->user()->id === $seance->enseignant_id; @endphp
+
 
 @if($isEnseignant && $modifiable && $seance->etat === 'normale')
     <!-- Affichage des erreurs de validation -->
@@ -143,15 +143,11 @@
                             </div>
                         </td>
                         <td class="px-2 md:px-6 py-4 whitespace-nowrap">
-                            @php
-                                $presence = $seance->presences->where('etudiant_id', $etudiant->id)->first();
-                                $statut = old('presences.'.$etudiant->id, $presence ? $presence->statut : 'present');
-                            @endphp
                             <select name="presences[{{ $etudiant->id }}]"
                                     class="presence-select rounded-md border-gray-300 focus:border-blue-500 focus:ring-blue-500 text-sm @error('presences.' . $etudiant->id) border-red-500 @enderror">
-                                <option value="present" class="text-green-600" @if($statut=='present') selected @endif>✅ Présent</option>
-                                <option value="retard" class="text-yellow-600" @if($statut=='retard') selected @endif>⏰ Retard</option>
-                                <option value="absent" class="text-red-600" @if($statut=='absent') selected @endif>❌ Absent</option>
+                                <option value="present" class="text-green-600" @selected(old('presences.'.$etudiant->id, $statutsParEtudiant[$etudiant->id] ?? 'present') === 'present')>✅ Présent</option>
+                                <option value="retard" class="text-yellow-600" @selected(old('presences.'.$etudiant->id, $statutsParEtudiant[$etudiant->id] ?? 'present') === 'retard')>⏰ Retard</option>
+                                <option value="absent" class="text-red-600" @selected(old('presences.'.$etudiant->id, $statutsParEtudiant[$etudiant->id] ?? 'present') === 'absent')>❌ Absent</option>
                             </select>
                         </td>
                         <td class="px-2 md:px-6 py-4 whitespace-nowrap text-sm font-medium">

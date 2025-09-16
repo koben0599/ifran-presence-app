@@ -108,6 +108,23 @@ class EtudiantController extends Controller
                     return $emploi->date_debut_semaine . '|' . $emploi->jour_semaine;
                 });
 
+            // Calcul des nombres de cours par semaine (précédente, actuelle, suivante)
+            $resumeCounts = [
+                'precedente' => 0,
+                'actuelle' => 0,
+                'suivante' => 0,
+            ];
+            foreach (['precedente', 'actuelle', 'suivante'] as $cleSemaine) {
+                $dateCible = ${'semaine' . ucfirst($cleSemaine)}->format('Y-m-d');
+                $emploisSemaine = $emplois->filter(function($collectionEmplois, $semaineJour) use ($dateCible) {
+                    list($dateSemaine, $jour) = explode('|', $semaineJour);
+                    return $dateSemaine === $dateCible;
+                });
+                $resumeCounts[$cleSemaine] = $emploisSemaine->sum(function($collectionEmplois) {
+                    return $collectionEmplois->count();
+                });
+            }
+
             $emploisParClasse[$classeId] = [
                 'classe' => $classe,
                 'emplois' => $emplois,
@@ -115,10 +132,18 @@ class EtudiantController extends Controller
                     'precedente' => $semainePrecedente,
                     'actuelle' => $semaineActuelle,
                     'suivante' => $semaineSuivante
-                ]
+                ],
+                'resume' => $resumeCounts,
             ];
         }
         \Log::info('Emplois du temps: ' . json_encode($emploisParClasse));
+
+        // Configuration de style pour l'affichage du résumé des semaines
+        $resumeSemaines = [
+            'precedente' => ['couleur' => 'bg-yellow-100', 'texte' => 'text-yellow-800', 'label' => 'Semaine précédente'],
+            'actuelle' => ['couleur' => 'bg-green-100', 'texte' => 'text-green-800', 'label' => 'Semaine actuelle'],
+            'suivante' => ['couleur' => 'bg-blue-100', 'texte' => 'text-blue-800', 'label' => 'Semaine suivante'],
+        ];
 
         // Organiser les emplois du temps par semaine pour un affichage plus clair
         $emploisOrganises = [];
@@ -161,6 +186,7 @@ class EtudiantController extends Controller
             'historiqueEmplois' => $historiqueEmplois,
             'tauxGlobal' => $tauxGlobal,
             'absencesNonJustifiees' => $absencesNonJustifiees,
+            'resumeSemaines' => $resumeSemaines,
         ]);
     }
 
@@ -216,13 +242,21 @@ class EtudiantController extends Controller
 
             // Grouper par jour de la semaine (pas par semaine)
             $emploisParJour = [];
+            $emploisParCreneau = [];
             foreach (['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'] as $jour) {
-                $emploisParJour[$jour] = $emplois->where('jour_semaine', $jour);
+                $collectionJour = $emplois->where('jour_semaine', $jour);
+                $emploisParJour[$jour] = $collectionJour;
+                // Préparer accès direct par créneau pour la vue (évite les @php)
+                $emploisParCreneau[$jour] = [
+                    '09:00:00' => $collectionJour->where('heure_debut', '09:00:00')->first(),
+                    '14:00:00' => $collectionJour->where('heure_debut', '14:00:00')->first(),
+                ];
             }
 
             $emploisOrganises[$classeId] = [
                 'classe' => $classe,
-                'emplois_par_jour' => $emploisParJour
+                'emplois_par_jour' => $emploisParJour,
+                'emplois_par_creneau' => $emploisParCreneau,
             ];
         }
 

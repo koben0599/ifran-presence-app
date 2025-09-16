@@ -107,7 +107,7 @@ class PresenceController extends Controller
 
     public function saisie($seanceId)
     {
-        $seance = Seance::with(['module', 'classe.etudiants', 'enseignant'])->findOrFail($seanceId);
+        $seance = Seance::with(['module', 'classe.etudiants', 'enseignant', 'presences'])->findOrFail($seanceId);
         $this->authorize('view', $seance);
 
         // Vérifier que l'utilisateur a le droit de saisir les présences
@@ -148,6 +148,7 @@ class PresenceController extends Controller
         }
 
         $modifiable = true;
+        $isEnseignant = $user->isEnseignant() && $seance->enseignant_id === $user->id;
         $message = null;
 
         // Restriction de période de saisie/modification (2 semaines avant et après aujourd'hui)
@@ -159,6 +160,14 @@ class PresenceController extends Controller
             $message = "La période de saisie/modification des présences pour cette séance est dépassée.";
         }
 
-        return view('enseignant.saisie-presences', compact('seance', 'etudiants', 'modifiable', 'message'));
+        // Préparer les statuts actuels par étudiant pour éviter la logique dans la vue
+        $statutsParEtudiant = [];
+        if ($seance->relationLoaded('presences')) {
+            foreach ($seance->presences as $presence) {
+                $statutsParEtudiant[$presence->etudiant_id] = $presence->statut;
+            }
+        }
+
+        return view('enseignant.saisie-presences', compact('seance', 'etudiants', 'modifiable', 'message', 'isEnseignant', 'statutsParEtudiant'));
     }
 }
