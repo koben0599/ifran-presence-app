@@ -44,7 +44,7 @@
                 </div>
             </div>
             <div class="p-6">
-                <form action="{{ route('coordinateur.presences.enregistrer') }}" method="POST">
+                <form action="{{ route('coordinateur.coordinateur.enregistrerPresences') }}" method="POST">
                     @csrf
                     <input type="hidden" name="seance_id" value="{{ $seance->id }}">
                     <div class="overflow-x-auto">

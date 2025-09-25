@@ -370,8 +370,24 @@ class AdminController extends Controller
 
     public function classesShow(Classe $classe)
     {
-        $classe->load(['coordinateurs', 'etudiants', 'emploisDuTemps']);
-        return view('admin.classes.show', compact('classe'));
+        // Précharger les relations
+        $classe->load(['coordinateurs', 'etudiants', 'emploisDuTemps.module', 'emploisDuTemps.enseignant']);
+
+        $now = \Carbon\Carbon::now();
+        $lundi = $now->copy()->startOfWeek(\Carbon\Carbon::MONDAY);
+        $vendredi = $lundi->copy()->endOfWeek(\Carbon\Carbon::FRIDAY);
+
+        // Filtrer et trier les emplois du temps pour la semaine en cours
+        $emplois = $classe->emploisDuTemps
+            ->filter(function($emploi) use ($lundi, $vendredi) {
+                return $emploi->date_debut_semaine >= $lundi && $emploi->date_debut_semaine <= $vendredi;
+            })
+            ->sortBy(function($emploi) {
+                return $emploi->date_debut_semaine . $emploi->jour_semaine . $emploi->heure_debut;
+            })
+            ->values(); // Réindexer le tableau
+
+        return view('admin.classes.show', compact('classe', 'emplois'));
     }
 
     public function classesCreate()

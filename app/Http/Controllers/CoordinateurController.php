@@ -10,6 +10,7 @@ use App\Models\Classe;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use App\Models\EmploiDuTemps; // Added this import
+use Carbon\Carbon;
 
 class CoordinateurController extends Controller
 {
@@ -76,7 +77,154 @@ class CoordinateurController extends Controller
         $seances = $seancesQuery->orderBy('date_debut', 'asc')->get();
 
         // Préparer les indicateurs pour la vue (évite la logique dans Blade)
-        $seances = $seances->map(function ($seance) use ($periode, $now) {
+        $seances = $this->prepareSeancesForView($seances, $periode, $now);
+
+        $startOfWeek = now()->startOfWeek();
+        $endOfWeek = now()->endOfWeek();
+        $seancesThisWeek = Seance::whereBetween('date_debut', [$startOfWeek, $endOfWeek])
+            ->whereIn('classe_id', $classeIds)
+            ->count();
+
+        $absencesNonJustifiees = Presence::where('statut', 'absent')
+            ->whereDoesntHave('justification')
+            ->whereHas('seance', function ($query) use ($classeIds) {
+                $query->whereIn('classe_id', $classeIds);
+            })
+            ->count();
+
+        $totalSeances = Seance::whereIn('classe_id', $classeIds)->count();
+        $totalAbsences = Presence::where('statut', 'absent')
+            ->whereHas('seance', function ($query) use ($classeIds) {
+                $query->whereIn('classe_id', $classeIds);
+            })
+            ->count();
+        $tauxPresence = $totalSeances > 0 ? (($totalSeances - $totalAbsences) / $totalSeances) * 100 : 100;
+
+        // Préparer les messages de statut
+        $messages = [];
+        if (session('success')) {
+            $messages[] = ['type' => 'success', 'content' => session('success')];
+        }
+        if (session('error')) {
+            $messages[] = ['type' => 'error', 'content' => session('error')];
+        }
+
+        // Préparer les onglets de période
+        $periodTabs = [
+            [
+                'label' => 'À venir',
+                'url' => '?periode=avenir' . (request('classe') ? '&classe='.request('classe') : '') . (request('type') ? '&type='.request('type') : '') . (request('date') ? '&date='.request('date') : ''),
+                'active' => $periode === 'avenir'
+            ],
+            [
+                'label' => 'En cours',
+                'url' => '?periode=en_cours' . (request('classe') ? '&classe='.request('classe') : '') . (request('type') ? '&type='.request('type') : '') . (request('date') ? '&date='.request('date') : ''),
+                'active' => $periode === 'en_cours'
+            ],
+            [
+                'label' => 'Précédentes',
+                'url' => '?periode=precedent' . (request('classe') ? '&classe='.request('classe') : '') . (request('type') ? '&type='.request('type') : '') . (request('date') ? '&date='.request('date') : ''),
+                'active' => $periode === 'precedent'
+            ]
+        ];
+
+        // Préparer le titre de la période
+        $periodTitle = match ($periode) {
+            'avenir' => 'Séances à venir',
+            'en_cours' => 'Séances en cours',
+            'precedent' => 'Séances précédentes',
+            default => 'Séances'
+        };
+
+        // Préparer les filtres
+        $classes = auth()->user()->classes;
+        $selectedClasse = request('classe');
+        $selectedType = request('type');
+        $selectedDate = request('date');
+        $selectedSearch = request('search');
+
+        return view('coordinateur.index', compact('seances', 'seancesThisWeek', 'absencesNonJustifiees', 'tauxPresence', 'periode', 'messages', 'periodTabs', 'periodTitle', 'classes', 'selectedClasse', 'selectedType', 'selectedDate', 'selectedSearch'));
+    }
+
+    /**
+     * Obtenir la classe CSS pour le statut
+     */
+    private function getStatusClass($etat, $isToday, $expiree)
+    {
+        if ($etat === 'À venir') {
+            return 'bg-blue-100 text-blue-700 animate-pulse';
+        } elseif ($etat === 'En cours') {
+            return 'bg-green-100 text-green-700 animate-pulse';
+        } elseif ($etat === 'Précédente' && !$expiree) {
+            return 'bg-gray-100 text-gray-700';
+        } elseif ($expiree) {
+            return 'bg-red-100 text-red-700 animate-fade-in';
+        }
+        return 'bg-gray-100 text-gray-700';
+    }
+
+    /**
+     * Obtenir le label pour le type
+     */
+    private function getTypeLabel($type)
+    {
+        $types = [
+            'presentiel' => 'Présentiel',
+            'elearning' => 'E-learning',
+            'workshop' => 'Workshop'
+        ];
+        return $types[$type] ?? ucfirst($type);
+    }
+
+    /**
+     * Obtenir la classe CSS pour le type
+     */
+    private function getTypeClass($type)
+    {
+        $classes = [
+            'presentiel' => 'bg-green-100 text-green-700',
+            'elearning' => 'bg-blue-100 text-blue-700',
+            'workshop' => 'bg-orange-100 text-orange-700'
+        ];
+        return $classes[$type] ?? 'bg-gray-100 text-gray-700';
+    }
+
+    /**
+     * Obtenir le type d'action
+     */
+    private function getActionType($seance)
+    {
+        if ($seance->presence_saisie) {
+            return 'voir';
+        } elseif ($seance->saisie_possible && $seance->can_saisir) {
+            return 'saisir';
+        }
+        return 'none';
+    }
+
+    /**
+     * Obtenir le label d'action
+     */
+    private function getActionLabel($seance)
+    {
+        if ($seance->presence_saisie) {
+            return 'Voir';
+        } elseif ($seance->saisie_possible && $seance->can_saisir) {
+            return 'Saisir présence';
+        } elseif ($seance->type === 'presentiel') {
+            return 'Saisie réservée à l’enseignant';
+        } elseif ($seance->expiree) {
+            return 'Saisie expirée';
+        }
+        return 'Aucune action';
+    }
+
+    /**
+     * Préparer les séances pour la vue
+     */
+    private function prepareSeancesForView($seances, $periode, $now)
+    {
+        return $seances->map(function ($seance) use ($periode, $now) {
             $debut = \Carbon\Carbon::parse($seance->date_debut);
             $fin = \Carbon\Carbon::parse($seance->date_fin);
 
@@ -101,31 +249,20 @@ class CoordinateurController extends Controller
             $seance->setAttribute('presence_saisie', $seance->presences && $seance->presences->count() > 0);
             $seance->setAttribute('can_saisir', in_array($seance->type, ['elearning', 'workshop']));
 
+            // Ajouter les attributs pour la vue
+            $seance->setAttribute('status_label', $etat);
+            $seance->setAttribute('status_class', $this->getStatusClass($etat, $seance->is_today, $seance->expiree));
+            $seance->setAttribute('module_nom', $seance->module->nom ?? '-');
+            $seance->setAttribute('classe_nom', $seance->classe->nom ?? '-');
+            $seance->setAttribute('date_formatee', $debut->format('d/m/Y H:i'));
+            $seance->setAttribute('type_label', $this->getTypeLabel($seance->type));
+            $seance->setAttribute('type_class', $this->getTypeClass($seance->type));
+            $seance->setAttribute('enseignant_nom', $seance->enseignant->prenom ?? '-' . ' ' . $seance->enseignant->nom ?? '');
+            $seance->setAttribute('action_type', $this->getActionType($seance));
+            $seance->setAttribute('action_label', $this->getActionLabel($seance));
+
             return $seance;
         });
-
-        $startOfWeek = now()->startOfWeek();
-        $endOfWeek = now()->endOfWeek();
-        $seancesThisWeek = Seance::whereBetween('date_debut', [$startOfWeek, $endOfWeek])
-            ->whereIn('classe_id', $classeIds)
-            ->count();
-
-        $absencesNonJustifiees = Presence::where('statut', 'absent')
-            ->whereDoesntHave('justification')
-            ->whereHas('seance', function ($query) use ($classeIds) {
-                $query->whereIn('classe_id', $classeIds);
-            })
-            ->count();
-
-        $totalSeances = Seance::whereIn('classe_id', $classeIds)->count();
-        $totalAbsences = Presence::where('statut', 'absent')
-            ->whereHas('seance', function ($query) use ($classeIds) {
-                $query->whereIn('classe_id', $classeIds);
-            })
-            ->count();
-        $tauxPresence = $totalSeances > 0 ? (($totalSeances - $totalAbsences) / $totalSeances) * 100 : 100;
-
-        return view('coordinateur.index', compact('seances', 'seancesThisWeek', 'absencesNonJustifiees', 'tauxPresence', 'periode'));
     }
 
     /**
@@ -389,80 +526,128 @@ class CoordinateurController extends Controller
     /**
      * Statistiques des présences
      */
-    public function statistiques()
-    {
-        $classeIds = auth()->user()->classes()->pluck('classes.id');
+    public function statistiques(Request $request)
+{
+    $user = auth()->user();
+    $classeIds = $user->classes()->pluck('classes.id');
 
-        // Statistiques globales
-        $stats = [
-            'total_seances' => Seance::whereIn('classe_id', $classeIds)->count(),
-            'seances_this_week' => Seance::whereIn('classe_id', $classeIds)
-                ->whereBetween('date_debut', [now()->startOfWeek(), now()->endOfWeek()])
-                ->count(),
-            'taux_presence' => $this->calculerTauxPresence(),
-            'absences_non_justifiees' => Presence::where('statut', 'absent')
-                ->where('justifie', false)
-                ->whereHas('seance', function ($query) use ($classeIds) {
-                    $query->whereIn('classe_id', $classeIds);
-                })->count(),
-        ];
+    // Paramètres de filtrage
+    $semaine = $request->input('semaine', now()->startOfWeek()->format('Y-m-d'));
+    $lundi = Carbon::parse($semaine)->startOfWeek();
+    $vendredi = $lundi->copy()->endOfWeek();
 
-        // Taux de présence par étudiant
-        $etudiants = \App\Models\User::whereHas('classes', function($q) use ($classeIds) {
-            $q->whereIn('classes.id', $classeIds);
-        })->where('role', 'etudiant')->get();
-        $presencesParEtudiant = [];
-        foreach ($etudiants as $etudiant) {
-            $total = Presence::where('etudiant_id', $etudiant->id)
-                ->whereHas('seance', function($q) use ($classeIds) {
-                    $q->whereIn('classe_id', $classeIds);
-                })->count();
-            $present = Presence::where('etudiant_id', $etudiant->id)
-                ->where('statut', 'present')
-                ->whereHas('seance', function($q) use ($classeIds) {
-                    $q->whereIn('classe_id', $classeIds);
-                })->count();
-            $taux = $total > 0 ? round(($present / $total) * 100, 2) : 0;
-            $presencesParEtudiant[] = [
-                'id' => $etudiant->id,
-                'nom' => $etudiant->nom,
-                'prenom' => $etudiant->prenom,
-                'taux' => $taux,
-            ];
-        }
-        // Trier par taux décroissant
-        usort($presencesParEtudiant, function($a, $b) { return $b['taux'] <=> $a['taux']; });
+    // Statistiques des séances
+    $totalSeances = Seance::whereIn('classe_id', $classeIds)
+        ->whereBetween('date_debut', [$lundi, $vendredi])
+        ->count();
 
-        // Taux de présence par classe
-        $classes = \App\Models\Classe::whereIn('id', $classeIds)->get();
-        $presencesParClasse = [];
-        foreach ($classes as $classe) {
-            $total = Presence::whereHas('seance', function($q) use ($classe) {
-                $q->where('classe_id', $classe->id);
-            })->count();
-            $present = Presence::where('statut', 'present')
-                ->whereHas('seance', function($q) use ($classe) {
-                    $q->where('classe_id', $classe->id);
-                })->count();
-            $taux = $total > 0 ? round(($present / $total) * 100, 2) : 0;
-            $presencesParClasse[] = [
-                'id' => $classe->id,
-                'nom' => $classe->nom,
-                'taux' => $taux,
-            ];
-        }
+    $absencesNonJustifiees = Presence::where('statut', 'absent')
+        ->whereIn('seance_id', function ($query) use ($classeIds, $lundi, $vendredi) {
+            $query->select('id')
+                  ->from('seances')
+                  ->whereIn('classe_id', $classeIds)
+                  ->whereBetween('date_debut', [$lundi, $vendredi]);
+        })
+        ->whereDoesntHave('justification')
+        ->count();
 
-        // Volume de cours par type
-        $types = ['presentiel', 'elearning', 'workshop'];
-        $volumeCours = [];
-        foreach ($types as $type) {
-            $volumeCours[$type] = Seance::whereIn('classe_id', $classeIds)
-                ->where('type', $type)
-                ->count();
-        }
+    $totalCours = Seance::whereIn('classe_id', $classeIds)->count();
+    $totalAbsences = Presence::where('statut', 'absent')
+        ->whereIn('seance_id', function ($query) use ($classeIds) {
+            $query->select('id')
+                  ->from('seances')
+                  ->whereIn('classe_id', $classeIds);
+        })
+        ->count();
 
-        return view('coordinateur.statistiques', compact('stats', 'presencesParEtudiant', 'presencesParClasse', 'volumeCours'));
+    $classes = Classe::whereIn('id', $classeIds)->get();
+
+    // Données pour le graphique des taux de présence par étudiant
+    $etudiants = User::where('role', 'etudiant')
+        ->whereIn('id', function ($query) use ($classeIds) {
+            $query->select('user_id')
+                  ->from('classe_user')
+                  ->whereIn('classe_id', $classeIds);
+        })
+        ->get();
+
+    $labelsEtudiants = [];
+    $dataEtudiants = [];
+    $bgColorsEtudiants = [];
+    $borderColorsEtudiants = [];
+
+    foreach ($etudiants as $etudiant) {
+        $presences = Presence::where('etudiant_id', $etudiant->id)
+            ->whereIn('seance_id', function ($query) use ($classeIds, $lundi, $vendredi) {
+                $query->select('id')
+                      ->from('seances')
+                      ->whereIn('classe_id', $classeIds)
+                      ->whereBetween('date_debut', [$lundi, $vendredi]);
+            })
+            ->get();
+
+        $totalPresences = $presences->count();
+        $presencesPresent = $presences->where('statut', 'present')->count();
+        $tauxPresence = $totalPresences > 0 ? ($presencesPresent / $totalPresences) * 100 : 0;
+
+        $labelsEtudiants[] = $etudiant->nom . ' ' . $etudiant->prenom;
+        $dataEtudiants[] = round($tauxPresence, 2);
+        $bgColorsEtudiants[] = 'rgba(54, 162, 235, 0.6)';
+        $borderColorsEtudiants[] = 'rgba(54, 162, 235, 1)';
     }
+
+    // Données pour le graphique des taux de présence par classe
+    $labelsClasses = [];
+    $dataClasses = [];
+    $bgColorsClasses = [
+        'rgba(34, 197, 94, 0.8)',
+        'rgba(59, 130, 246, 0.8)',
+        'rgba(245, 158, 11, 0.8)',
+        'rgba(239, 68, 68, 0.8)',
+        'rgba(168, 85, 247, 0.8)',
+        'rgba(236, 72, 153, 0.8)'
+    ];
+    $borderColorsClasses = [
+        'rgba(34, 197, 94, 1)',
+        'rgba(59, 130, 246, 1)',
+        'rgba(245, 158, 11, 1)',
+        'rgba(239, 68, 68, 1)',
+        'rgba(168, 85, 247, 1)',
+        'rgba(236, 72, 153, 1)'
+    ];
+
+    foreach ($classes as $classe) {
+        $seancesClasse = Seance::where('classe_id', $classe->id)
+            ->whereBetween('date_debut', [$lundi, $vendredi])
+            ->pluck('id');
+
+        $presencesClasse = Presence::whereIn('seance_id', $seancesClasse)->get();
+        $totalPresencesClasse = $presencesClasse->count();
+        $presencesPresentClasse = $presencesClasse->where('statut', 'present')->count();
+        $tauxPresenceClasse = $totalPresencesClasse > 0 ? ($presencesPresentClasse / $totalPresencesClasse) * 100 : 0;
+
+        $labelsClasses[] = $classe->nom;
+        $dataClasses[] = round($tauxPresenceClasse, 2);
+    }
+
+    return view('coordinateur.statistiques', compact(
+        'totalSeances',
+        'absencesNonJustifiees',
+        'totalCours',
+        'totalAbsences',
+        'classes',
+        'lundi',
+        'vendredi',
+        'labelsEtudiants',
+        'dataEtudiants',
+        'bgColorsEtudiants',
+        'borderColorsEtudiants',
+        'labelsClasses',
+        'dataClasses',
+        'bgColorsClasses',
+        'borderColorsClasses'
+    ));
+}
 
     /**
      * Calculer le taux de présence global
@@ -525,13 +710,10 @@ class CoordinateurController extends Controller
     {
         $user = auth()->user();
         $classes = $user->classes;
-
-
+        $coordinateurClasseIds = $user->classes()->pluck('classes.id')->toArray();
 
         $lundi = $request->input('semaine') ? \Carbon\Carbon::parse($request->input('semaine'))->startOfWeek(1) : now()->startOfWeek(1);
         $vendredi = $lundi->copy()->endOfWeek(5);
-
-
 
         $joursSemaine = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'];
         $periodes = [
@@ -541,17 +723,6 @@ class CoordinateurController extends Controller
 
         $emploisParClasse = [];
         foreach ($classes as $classe) {
-            // Mapping des jours anglais vers français
-            $jourMapping = [
-                'Monday' => 'lundi',
-                'Tuesday' => 'mardi',
-                'Wednesday' => 'mercredi',
-                'Thursday' => 'jeudi',
-                'Friday' => 'vendredi',
-                'Saturday' => 'samedi',
-                'Sunday' => 'dimanche'
-            ];
-
             // Initialiser la structure pour cette classe
             $emploisOrganises = [];
 
@@ -567,24 +738,12 @@ class CoordinateurController extends Controller
             $emplois = EmploiDuTemps::with(['module', 'enseignant'])
                 ->where('classe_id', $classe->id)
                 ->where('est_publie', true)
-                // Temporairement : voir tous les emplois publiés
                 ->get();
-
-
 
             // Remplir avec les emplois existants
             foreach ($emplois as $emploi) {
                 $jourSemaine = $emploi->jour_semaine;
                 $heure = $emploi->heure_debut;
-
-                \Log::info('Traitement emploi:', [
-                    'emploi_id' => $emploi->id,
-                    'module' => $emploi->module->nom ?? 'N/A',
-                    'jour_semaine' => $jourSemaine,
-                    'heure_debut' => $heure,
-                    'jour_existe' => isset($emploisOrganises[$jourSemaine]),
-                    'emplois_organises_keys' => array_keys($emploisOrganises)
-                ]);
 
                 // Déterminer la période selon les créneaux fixes
                 $periodeKey = null;
@@ -594,34 +753,16 @@ class CoordinateurController extends Controller
                     $periodeKey = 'apres_midi';
                 }
 
-                \Log::info('Analyse période:', [
-                    'heure' => $heure,
-                    'periodeKey' => $periodeKey,
-                    'condition_matin' => ($heure >= '09:00' && $heure < '12:00'),
-                    'condition_apres_midi' => ($heure >= '14:00' && $heure < '17:00')
-                ]);
-
                 // Ajouter l'emploi s'il correspond à un créneau fixe
                 if ($periodeKey && isset($emploisOrganises[$jourSemaine][$periodeKey])) {
+                    $emploi->peutModifier = in_array($emploi->classe_id, $coordinateurClasseIds);
                     $emploisOrganises[$jourSemaine][$periodeKey]->push($emploi);
-                    \Log::info('Emploi ajouté au créneau:', [
-                        'jour' => $jourSemaine,
-                        'periode' => $periodeKey,
-                        'emplois_count' => $emploisOrganises[$jourSemaine][$periodeKey]->count()
-                    ]);
-                } else {
-                    \Log::info('Emploi non ajouté:', [
-                        'periodeKey' => $periodeKey,
-                        'jour_existe' => isset($emploisOrganises[$jourSemaine]),
-                        'periode_existe' => isset($emploisOrganises[$jourSemaine][$periodeKey])
-                    ]);
                 }
             }
 
             $emploisParClasse[$classe->id] = [
                 'classe' => $classe,
                 'emplois' => $emploisOrganises,
-                'emplois_data' => $emplois
             ];
         }
 
@@ -760,45 +901,7 @@ class CoordinateurController extends Controller
         return redirect()->back()->with('success', 'Absence justifiée avec succès');
     }
 
-    /**
-     * Créer une séance à partir d'un emploi du temps
-     */
-    public function creerSeanceFromEmploi(Request $request, \App\Models\EmploiDuTemps $emploi)
-    {
-        // Vérifier que le coordinateur a accès à cette classe
-        $classeIds = auth()->user()->classes()->pluck('classes.id');
-        if (!in_array($emploi->classe_id, $classeIds->toArray())) {
-            return redirect()->back()->with('error', 'Accès non autorisé');
-        }
 
-        // Vérifier que c'est un type géré par le coordinateur
-        if (!in_array($emploi->type, ['elearning', 'workshop'])) {
-            return redirect()->back()->with('error', 'Vous ne pouvez créer des séances que pour les types e-learning et workshop');
-        }
 
-        // Calculer la date de la séance basée sur le jour de la semaine
-        $dateSeance = now()->startOfWeek(1); // Lundi
-        $joursSemaine = ['lundi' => 1, 'mardi' => 2, 'mercredi' => 3, 'jeudi' => 4, 'vendredi' => 5];
-        $jourOffset = $joursSemaine[$emploi->jour_semaine] ?? 1;
-        $dateSeance->addDays($jourOffset - 1);
 
-        // Créer la date de début et fin
-        $dateDebut = $dateSeance->copy()->setTimeFromTimeString($emploi->heure_debut);
-        $dateFin = $dateSeance->copy()->setTimeFromTimeString($emploi->heure_fin);
-
-        // Créer la séance
-        $seance = Seance::create([
-            'module_id' => $emploi->module_id,
-            'classe_id' => $emploi->classe_id,
-            'enseignant_id' => $emploi->enseignant_id,
-            'date_debut' => $dateDebut,
-            'date_fin' => $dateFin,
-            'type' => $emploi->type,
-            'salle' => $emploi->salle,
-            'etat' => 'planifie'
-        ]);
-
-        return redirect()->route('coordinateur.seances.presences', $seance)
-            ->with('success', 'Séance créée avec succès. Vous pouvez maintenant saisir les présences.');
-    }
 }

@@ -203,5 +203,16 @@ class User extends Authenticatable
         if ($total === 0) return null;
         $presents = $this->presencesEtudiant()->whereIn('statut', ['present', 'justifie'])->count();
         return round(($presents / $total) * 100, 1);
+
+
     }
+
+    public function getRouteKeyName()
+    {
+        return 'id';
+    }
+
+
+
+    
 }

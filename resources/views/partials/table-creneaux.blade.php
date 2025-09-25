@@ -1,13 +1,14 @@
-@props([
-    'emplois',
-    'joursSemaine' => ['lundi','mardi','mercredi','jeudi','vendredi'],
-    'periodes' => [
-        'matin' => ['label' => 'Matin', 'heure_debut' => '09:00', 'heure_fin' => '12:00'],
-        'apres_midi' => ['label' => 'Après-midi', 'heure_debut' => '14:00', 'heure_fin' => '17:00'],
-    ],
-    'classeId' => null,
-    'actions' => true
-])
+@props  ([
+            'tableData' => null,
+            'emplois' => null,
+            'joursSemaine' => ['lundi','mardi','mercredi','jeudi','vendredi'],
+            'periodes' => [
+                'matin' => ['label' => 'Matin', 'heure_debut' => '09:00', 'heure_fin' => '12:00'],
+                'apres_midi' => ['label' => 'Après-midi', 'heure_debut' => '14:00', 'heure_fin' => '17:00'],
+            ],
+            'classeId' => null,
+            'actions' => true
+        ])
 
 <div class="overflow-x-auto bg-white rounded-xl shadow-sm border border-gray-200">
     <table class="min-w-full divide-y divide-gray-200">
@@ -59,198 +60,188 @@
             </tr>
         </thead>
         <tbody class="bg-white divide-y divide-gray-200">
-            @foreach($joursSemaine as $jour)
-                @foreach(['matin', 'apres_midi'] as $periode)
-                    @php
-                        $emploi = $emplois->get($jour, collect())->first(function($item) use ($periode) {
-                            if (!$item || !$item->heure_debut) return false;
-                            $heureDebut = (int)substr($item->heure_debut, 0, 2);
-                            $estMatin = $periode === 'matin';
-                            return $estMatin ? ($heureDebut >= 8 && $heureDebut < 12) : ($heureDebut >= 12 && $heureDebut < 18);
-                        });
+            @foreach($tableData as $row)
+                <tr class="hover:bg-blue-50 transition-colors duration-200 {{ $row['is_new_emploi'] ? 'bg-green-50 animate-pulse' : '' }}"
+                    {{ $row['is_new_emploi'] ? 'id=new-emploi-row' : '' }}>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center">
+                            <span class="font-medium text-gray-900 capitalize">{{ $row['jour'] }}</span>
+                            <span class="ml-2 px-2 py-1 text-xs rounded-full {{ $row['periode'] === 'matin' ? 'bg-yellow-100 text-yellow-800' : 'bg-orange-100 text-orange-800' }}">
+                                {{ $row['heure_debut'] }} - {{ $row['heure_fin'] }}
+                            </span>
+                        </div>
+                    </td>
 
-                        $isNewEmploi = session('new_emploi_id') && $emploi && $emploi->id == session('new_emploi_id');
-                        $newEmploiDetails = session('new_emploi_details');
-                    @endphp
-
-                    <tr class="hover:bg-blue-50 transition-colors duration-200 {{ $isNewEmploi ? 'bg-green-50 animate-pulse' : '' }}"
-                        {{ $isNewEmploi ? 'id=new-emploi-row' : '' }}>
+                    @if($row['emploi'])
                         <td class="px-6 py-4">
                             <div class="flex items-center">
-                                <span class="font-medium text-gray-900 capitalize">{{ $jour }}</span>
-                                <span class="ml-2 px-2 py-1 text-xs rounded-full {{ $periode === 'matin' ? 'bg-yellow-100 text-yellow-800' : 'bg-orange-100 text-orange-800' }}">
-                                    {{ $periode === 'matin' ? '09:00 - 12:00' : '14:00 - 17:00' }}
-                                </span>
+                                <div class="flex-shrink-0 h-8 w-8 rounded-full bg-indigo-100 flex items-center justify-center">
+                                    <span class="text-sm font-medium text-indigo-800">{{ substr($row['emploi']->module->nom, 0, 2) }}</span>
+                                </div>
+                                <div class="ml-3">
+                                    <div class="text-sm font-medium text-gray-900">{{ $row['emploi']->module->nom }}</div>
+                                    <div class="text-xs text-gray-500">{{ $row['emploi']->module->code }}</div>
+                                    @if($row['emploi']->type === 'presentiel')
+                                        <span class="inline-block mt-1 px-2 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">Présentiel</span>
+                                    @elseif($row['emploi']->type === 'elearning')
+                                        <span class="inline-block mt-1 px-2 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-semibold">E-learning</span>
+                                    @elseif($row['emploi']->type === 'workshop')
+                                        <span class="inline-block mt-1 px-2 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-semibold">Workshop</span>
+                                    @endif
+                                </div>
                             </div>
                         </td>
-
-                        @if($emploi)
-                            <td class="px-6 py-4">
-                                <div class="flex items-center">
-                                    <div class="flex-shrink-0 h-8 w-8 rounded-full bg-indigo-100 flex items-center justify-center">
-                                        <span class="text-sm font-medium text-indigo-800">{{ substr($emploi->module->nom, 0, 2) }}</span>
-                                    </div>
-                                    <div class="ml-3">
-                                        <div class="text-sm font-medium text-gray-900">{{ $emploi->module->nom }}</div>
-                                        <div class="text-xs text-gray-500">{{ $emploi->module->code }}</div>
-                                        @if($emploi->type === 'presentiel')
-                                            <span class="inline-block mt-1 px-2 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">Présentiel</span>
-                                        @elseif($emploi->type === 'elearning')
-                                            <span class="inline-block mt-1 px-2 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-semibold">E-learning</span>
-                                        @elseif($emploi->type === 'workshop')
-                                            <span class="inline-block mt-1 px-2 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-semibold">Workshop</span>
-                                        @endif
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="px-6 py-4">
-                                <div class="flex items-center">
-                                    <div class="flex-shrink-0">
-                                        @if($emploi->enseignant->photo)
-                                            <img class="h-10 w-10 rounded-full object-cover"
-                                                 src="{{ asset('storage/' . $emploi->enseignant->photo) }}"
-                                                 alt="{{ $emploi->enseignant->nom }}">
-                                        @else
-                                            <div class="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
-                                                <span class="text-sm font-medium text-blue-800">
-                                                    {{ substr($emploi->enseignant->prenom, 0, 1) }}{{ substr($emploi->enseignant->nom, 0, 1) }}
-                                                </span>
-                                            </div>
-                                        @endif
-                                    </div>
-                                    <div class="ml-3">
-                                        <div class="text-sm font-medium text-gray-900">
-                                            {{ $emploi->enseignant->prenom }} {{ $emploi->enseignant->nom }}
+                        <td class="px-6 py-4">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0">
+                                    @if($row['emploi']->enseignant->photo)
+                                        <img class="h-10 w-10 rounded-full object-cover"
+                                             src="{{ asset('storage/' . $row['emploi']->enseignant->photo) }}"
+                                             alt="{{ $row['emploi']->enseignant->nom }}">
+                                    @else
+                                        <div class="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
+                                            <span class="text-sm font-medium text-blue-800">
+                                                {{ substr($row['emploi']->enseignant->prenom, 0, 1) }}{{ substr($row['emploi']->enseignant->nom, 0, 1) }}
+                                            </span>
                                         </div>
-                                        <div class="text-xs text-gray-500">{{ $emploi->enseignant->email }}</div>
+                                    @endif
+                                </div>
+                                <div class="ml-3">
+                                    <div class="text-sm font-medium text-gray-900">
+                                        {{ $row['emploi']->enseignant->prenom }} {{ $row['emploi']->enseignant->nom }}
                                     </div>
+                                    <div class="text-xs text-gray-500">{{ $row['emploi']->enseignant->email }}</div>
                                 </div>
-                            </td>
-                            <td class="px-6 py-4">
-                                <span class="px-2 py-1 text-xs rounded-full
-                                    {{ $emploi->statut === 'publie' ? 'bg-green-100 text-green-800' :
-                                      ($emploi->statut === 'planifie' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800') }}">
-                                    {{ ucfirst($emploi->statut) }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4">
-                                <div class="flex items-center">
-                                    <svg class="w-4 h-4 text-gray-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-                                    </svg>
-                                    <span class="text-sm text-gray-900">{{ $emploi->salle }}</span>
-                                </div>
-                            </td>
-                            @if($actions)
-                                <td class="px-6 py-4 text-right text-sm font-medium">
-                                    <div class="flex justify-end items-center space-x-3">
-                                        <a href="{{ route('admin.emplois.edit', $emploi->id) }}"
+                            </div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="px-2 py-1 text-xs rounded-full
+                                {{ $row['emploi']->statut === 'publie' ? 'bg-green-100 text-green-800' :
+                                  ($row['emploi']->statut === 'planifie' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800') }}">
+                                {{ ucfirst($row['emploi']->statut) }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="flex items-center">
+                                <svg class="w-4 h-4 text-gray-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                                </svg>
+                                <span class="text-sm text-gray-900">{{ $row['emploi']->salle }}</span>
+                            </div>
+                        </td>
+                        @if($actions)
+                            <td class="px-6 py-4 text-right text-sm font-medium">
+                                <div class="flex justify-end items-center space-x-3">
+                                    @if(auth()->user()->isCoordinateur() && in_array($row['emploi']->classe_id, auth()->user()->classes()->pluck('id')->toArray()))
+                                        <a href="{{ route('coordinateur.emplois.edit', $row['emploi']->id) }}"
                                            class="inline-flex items-center px-3 py-1 border border-indigo-600 rounded-md hover:bg-indigo-600 hover:text-white text-indigo-600 transition-colors duration-200">
                                             <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                             </svg>
                                             <span>Modifier</span>
                                         </a>
-                                        <a href="{{ route('emplois.show', $emploi->id) }}"
-                                           class="inline-flex items-center px-3 py-1 border border-blue-600 rounded-md hover:bg-blue-600 hover:text-white text-blue-600 transition-colors duration-200">
+                                    @else
+                                        <a href="{{ route('admin.emplois.edit', $row['emploi']->id) }}"
+                                           class="inline-flex items-center px-3 py-1 border border-indigo-600 rounded-md hover:bg-indigo-600 hover:text-white text-indigo-600 transition-colors duration-200">
                                             <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                             </svg>
-                                            <span>Voir</span>
+                                            <span>Modifier</span>
                                         </a>
-                                        @if(auth()->user()->isCoordinateur() && in_array($emploi->type, ['elearning', 'workshop']))
-                                            @php
-                                                // Chercher une séance correspondante pour cette semaine
-                                                $seance = \App\Models\Seance::where('classe_id', $emploi->classe_id)
-                                                    ->where('module_id', $emploi->module_id)
-                                                    ->where('type', $emploi->type)
-                                                    ->whereDate('date_debut', '>=', now()->startOfWeek(1))
-                                                    ->whereDate('date_fin', '<=', now()->endOfWeek(5))
-                                                    ->first();
-
-                                                // Si pas de séance exacte, chercher une séance du même type pour cette classe
-                                                if (!$seance) {
-                                                    $seance = \App\Models\Seance::where('classe_id', $emploi->classe_id)
-                                                        ->where('type', $emploi->type)
-                                                        ->whereDate('date_debut', '>=', now()->startOfWeek(1))
-                                                        ->whereDate('date_fin', '<=', now()->endOfWeek(5))
-                                                        ->first();
-                                                }
-                                            @endphp
-                                            @if($seance)
-                                                <a href="{{ route('coordinateur.seances.presences', $seance) }}"
-                                                   class="inline-flex items-center px-3 py-1 border border-green-600 rounded-md hover:bg-green-600 hover:text-white text-green-600 transition-colors duration-200">
-                                                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    @endif
+                                    <a href="{{ route('emplois.show', $row['emploi']->id) }}"
+                                       class="inline-flex items-center px-3 py-1 border border-blue-600 rounded-md hover:bg-blue-600 hover:text-white text-blue-600 transition-colors duration-200">
+                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                        </svg>
+                                        <span>Voir</span>
+                                    </a>
+                                    @if(auth()->user()->isCoordinateur() && in_array($row['emploi']->type, ['elearning', 'workshop']))
+                                        @if($row['seance'])
+                                            <a href="{{ route('coordinateur.seances.presences', $row['seance']) }}"
+                                               class="inline-flex items-center px-3 py-1 border border-green-600 rounded-md hover:bg-green-600 hover:text-white text-green-600 transition-colors duration-200">
+                                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                                </svg>
+                                                <span>Relever les présences</span>
+                                            </a>
+                                        @else
+                                            <div class="flex space-x-1">
+                                                <a href="{{ route('coordinateur.presences.classe', ['classe_id' => $row['emploi']->classe_id]) }}"
+                                                   class="inline-flex items-center px-2 py-1 border border-blue-600 rounded-md hover:bg-blue-600 hover:text-white text-blue-600 transition-colors duration-200 text-xs">
+                                                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                                                     </svg>
-                                                    <span>Relever les présences</span>
+                                                    <span>Gérer</span>
                                                 </a>
-                                            @else
-                                                <div class="flex space-x-1">
-                                                    <a href="{{ route('coordinateur.presences.classe', ['classe_id' => $emploi->classe_id]) }}"
-                                                       class="inline-flex items-center px-2 py-1 border border-blue-600 rounded-md hover:bg-blue-600 hover:text-white text-blue-600 transition-colors duration-200 text-xs">
+                                                <form action="{{ route('coordinateur.emplois.creer-seance', $row['emploi']) }}" method="POST" class="inline">
+                                                    @csrf
+                                                    <button type="submit"
+                                                            class="inline-flex items-center px-2 py-1 border border-green-600 rounded-md hover:bg-green-600 hover:text-white text-green-600 transition-colors duration-200 text-xs"
+                                                            onclick="return confirm('Créer une séance pour cet emploi du temps ?')">
                                                         <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                                                         </svg>
-                                                        <span>Gérer</span>
-                                                    </a>
-                                                    <form action="{{ route('coordinateur.emplois.creer-seance', $emploi) }}" method="POST" class="inline">
-                                                        @csrf
-                                                        <button type="submit"
-                                                                class="inline-flex items-center px-2 py-1 border border-green-600 rounded-md hover:bg-green-600 hover:text-white text-green-600 transition-colors duration-200 text-xs"
-                                                                onclick="return confirm('Créer une séance pour cet emploi du temps ?')">
-                                                            <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                                                            </svg>
-                                                            <span>Créer</span>
-                                                        </button>
-                                                    </form>
-                                                </div>
-                                            @endif
+                                                        <span>Créer</span>
+                                                    </button>
+                                                </form>
+                                            </div>
                                         @endif
-                                        <form action="{{ route('admin.emplois.destroy', $emploi->id) }}"
-                                              method="POST"
-                                              class="inline-block"
-                                              onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer ce cours ?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit"
-                                                    class="inline-flex items-center px-3 py-1 border border-red-600 rounded-md hover:bg-red-600 hover:text-white text-red-600 transition-colors duration-200">
-                                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                                </svg>
-                                                <span>Supprimer</span>
-                                            </button>
-                                        </form>
-                                    </div>
-                                </td>
-                            @endif
-                        @else
-                            <td colspan="4" class="px-6 py-4 text-sm text-gray-500 italic">
-                                <div class="flex items-center justify-center text-gray-400">
-                                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                                    </svg>
-                                    Aucun cours planifié
+                                    @endif
+                                    <form action="{{ route('admin.emplois.destroy', $row['emploi']->id) }}"
+                                          method="POST"
+                                          class="inline-block"
+                                          onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer ce cours ?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit"
+                                                class="inline-flex items-center px-3 py-1 border border-red-600 rounded-md hover:bg-red-600 hover:text-white text-red-600 transition-colors duration-200">
+                                            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                            </svg>
+                                            <span>Supprimer</span>
+                                        </button>
+                                    </form>
                                 </div>
                             </td>
-                            @if($actions)
-                                <td colspan="2" class="px-6 py-4 text-right text-sm font-medium">
-                                    <a href="{{ route('admin.emplois.create', [
-                                        'classe_id' => $classeId,
-                                        'jour_semaine' => $jour,
-                                        'periode' => $periode,
-                                        'heure_debut' => $periode === 'matin' ? '09:00' : '14:00',
-                                        'heure_fin' => $periode === 'matin' ? '12:00' : '17:00'
+                        @endif
+                    @else
+                        <td colspan="4" class="px-6 py-4 text-sm text-gray-500 italic">
+                            <div class="flex items-center justify-center text-gray-400">
+                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                </svg>
+                                Aucun cours planifié
+                            </div>
+                        </td>
+                        @if($actions)
+                            <td colspan="2" class="px-6 py-4 text-right text-sm font-medium">
+                                @if(auth()->user()->isCoordinateur() && in_array($row['classe_id'], auth()->user()->classes()->pluck('id')->toArray()))
+                                    <a href="{{ route('coordinateur.emplois.create', [
+                                        'classe_id' => $row['classe_id'],
+                                        'jour_semaine' => $row['jour'],
+                                        'periode' => $row['periode'],
+                                        'heure_debut' => $row['heure_debut'],
+                                        'heure_fin' => $row['heure_fin']
                                     ]) }}" class="text-indigo-600 hover:text-indigo-900">
                                         Ajouter un cours
                                     </a>
-                                </td>
-                            @endif
+                                @else
+                                    <a href="{{ route('admin.emplois.create', [
+                                        'classe_id' => $row['classe_id'],
+                                        'jour_semaine' => $row['jour'],
+                                        'periode' => $row['periode'],
+                                        'heure_debut' => $row['heure_debut'],
+                                        'heure_fin' => $row['heure_fin']
+                                    ]) }}" class="text-indigo-600 hover:text-indigo-900">
+                                        Ajouter un cours
+                                    </a>
+                                @endif
+                            </td>
                         @endif
-                    </tr>
-                @endforeach
+                    @endif
+                </tr>
             @endforeach
         </tbody>
     </table>

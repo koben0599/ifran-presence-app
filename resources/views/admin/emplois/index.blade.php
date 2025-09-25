@@ -56,35 +56,8 @@
         @foreach(['lundi','mardi','mercredi','jeudi','vendredi'] as $jour)
             <div class="bg-gradient-to-br from-blue-100 to-indigo-100 rounded-xl shadow p-4 flex flex-col items-center">
                 <div class="text-lg font-bold text-indigo-800 mb-1 capitalize">{{ $jour }}</div>
-                @php
-                    // Compter les emplois du temps planifiés pour ce jour
-                    $nbEmplois = collect($emploisParClasse)
-                        ->flatMap(function($data) use ($jour) {
-                            return $data['emplois']->get($jour, collect());
-                        })
-                        ->count();
-
-                    // Essayer de compter les séances générées aussi
-                    $jourMapping = [
-                        'lundi' => 1,
-                        'mardi' => 2,
-                        'mercredi' => 3,
-                        'jeudi' => 4,
-                        'vendredi' => 5
-                    ];
-
-                    $jourNum = $jourMapping[$jour];
-                    $dateJour = \Carbon\Carbon::parse($semaineDebut)->addDays($jourNum - 1);
-
-                    $nbSeances = \App\Models\Seance::where('date_debut', '>=', $dateJour->startOfDay())
-                        ->where('date_debut', '<', $dateJour->endOfDay())
-                        ->count();
-
-                    // Afficher les séances si elles existent, sinon les emplois planifiés
-                    $nbAfficher = $nbSeances > 0 ? $nbSeances : $nbEmplois;
-                @endphp
-                <div class="text-3xl font-extrabold text-indigo-700">{{ $nbAfficher }}</div>
-                <div class="text-xs text-gray-500">séance{{ $nbAfficher > 1 ? 's' : '' }}</div>
+                <div class="text-3xl font-extrabold text-indigo-700">{{ $resumeSemaine[$jour] ?? 0 }}</div>
+                <div class="text-xs text-gray-500">séance{{ ($resumeSemaine[$jour] ?? 0) > 1 ? 's' : '' }}</div>
             </div>
         @endforeach
     </div>
@@ -149,16 +122,11 @@
                             </svg>
                             Toutes les classes
                             <span class="ml-2 bg-blue-100 text-blue-600 py-0.5 px-2.5 rounded-full text-xs font-medium">
-                                {{ collect($emploisParClasse)->flatMap(fn($data) => $data['emplois']->flatMap(fn($c) => $c))->count() }}
+                                {{ $totalCoursToutesClasses }}
                             </span>
                         </span>
                     </button>
                     @foreach($classes as $classe)
-                        @php
-                            $emploisCount = isset($emploisParClasse[$classe->id])
-                                ? $emploisParClasse[$classe->id]['emplois']->flatMap(fn($c) => $c)->count()
-                                : 0;
-                        @endphp
                         <button class="classe-tab py-4 px-3 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap flex-shrink-0 transition-colors duration-200"
                                 data-classe="{{ $classe->id }}">
                             <span class="flex items-center">
@@ -167,7 +135,7 @@
                                 </svg>
                                 {{ $classe->nom }}
                                 <span class="ml-2 bg-gray-100 text-gray-600 py-0.5 px-2.5 rounded-full text-xs font-medium">
-                                    {{ $emploisCount }}
+                                    {{ $emploisCountParClasse[$classe->id] ?? 0 }}
                                 </span>
                             </span>
                         </button>
@@ -209,12 +177,6 @@
         @php
             $classe = $data['classe'];
             $emplois = $data['emplois'];
-            $periodes = [
-                'matin' => ['label' => 'Matin', 'heure_debut' => '09:00', 'heure_fin' => '12:00'],
-                'apres_midi' => ['label' => 'Après-midi', 'heure_debut' => '14:00', 'heure_fin' => '17:00'],
-            ];
-
-
         @endphp
         <div class="bg-white rounded-2xl shadow-lg overflow-hidden mb-10 border border-blue-100 classe-section" data-classe="{{ $classeId }}">
             <div class="bg-gradient-to-r from-blue-500 to-indigo-600 px-6 py-4 text-white flex items-center justify-between">
@@ -231,7 +193,7 @@
                 </a>
             </div>
             @include('partials.table-creneaux', [
-                'emplois' => $emplois,
+                'tableData' => $data['tableData'],
                 'joursSemaine' => $joursSemaine,
                 'classeId' => $classeId
             ])
@@ -275,15 +237,10 @@
                     @else
                         <div class="divide-y divide-gray-200">
                             @foreach($histos as $periode => $emplois)
-                                @php
-                                    [$debut, $fin] = explode('|', $periode);
-                                    $debut = \Carbon\Carbon::parse($debut);
-                                    $fin = \Carbon\Carbon::parse($fin);
-                                @endphp
                                 <div class="p-6">
                                     <div class="flex items-center justify-between mb-4">
                                         <div>
-                                            <h4 class="text-lg font-semibold text-gray-900">Semaine du {{ $debut->format('d/m/Y') }} au {{ $fin->format('d/m/Y') }}</h4>
+                                            <h4 class="text-lg font-semibold text-gray-900">Semaine du {{ $periodesFormatees[$classe->id][$periode]['debut'] ?? '' }} au {{ $periodesFormatees[$classe->id][$periode]['fin'] ?? '' }}</h4>
                                             <p class="text-sm text-gray-600">
                                                 Publication : {{ $emplois->first()->date_publication ? $emplois->first()->date_publication->format('d/m/Y H:i') : 'Non spécifiée' }}
                                             </p>

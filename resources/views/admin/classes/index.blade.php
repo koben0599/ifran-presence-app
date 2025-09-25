@@ -143,11 +143,4 @@ function toggleCoordForm(id) {
     }
 }
 </script>
-<!--
-Questions d'amélioration possibles :
-- Ajouter la possibilité d'exporter la liste des étudiants d'une classe ?
-- Permettre l'affectation rapide d'un coordinateur ?
-- Afficher le taux de présence par étudiant ?
-- Ajouter un bouton pour envoyer un email à tous les étudiants d'une classe ?
-- Ajouter la pagination si beaucoup de classes ?
--->
+

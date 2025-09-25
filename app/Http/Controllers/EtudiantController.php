@@ -75,9 +75,21 @@ class EtudiantController extends Controller
             // Grouper par semaine (date_debut_semaine)
             $emploisParSemaine = $emplois->groupBy('date_debut_semaine');
 
+            // Préparer les données formatées pour la vue
+            $emploisFormates = [];
+            foreach ($emploisParSemaine as $dateSemaine => $emploisSemaine) {
+                $dateDebut = \Carbon\Carbon::parse($dateSemaine);
+                $dateFin = $emploisSemaine->first()->date_fin_semaine;
+                $emploisFormates[$dateSemaine] = [
+                    'emplois' => $emploisSemaine,
+                    'date_debut_formatee' => $dateDebut->format('d/m/Y'),
+                    'date_fin_formatee' => \Carbon\Carbon::parse($dateFin)->format('d/m/Y')
+                ];
+            }
+
             $historiqueEmplois[$classeId] = [
                 'classe' => $classe,
-                'emplois' => $emploisParSemaine
+                'emplois' => $emploisFormates
             ];
         }
 

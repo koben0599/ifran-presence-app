@@ -29,6 +29,7 @@ class Kernel extends ConsoleKernel
      */
     protected $middlewareGroups = [
         'web' => [
+
             \App\Http\Middleware\EncryptCookies::class,
             \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
             \Illuminate\Session\Middleware\StartSession::class,
@@ -36,6 +37,7 @@ class Kernel extends ConsoleKernel
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
+
         ],
 
         'api' => [
@@ -60,6 +62,8 @@ class Kernel extends ConsoleKernel
         'signed' => \Illuminate\Routing\Middleware\ValidateSignature::class,
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
+          'restrict.enseignant' => \App\Http\Middleware\EnseignantMiddleware::class,
+              'enseignant' => \App\Http\Middleware\EnseignantMiddleware::class,
     ];
 
     /**
@@ -105,7 +109,7 @@ class Kernel extends ConsoleKernel
         $schedule->call(function () {
             $retention = config('export.retention', 30);
             $cutoffDate = now()->subDays($retention);
-            
+
             $exportsPath = storage_path('app/exports');
             if (is_dir($exportsPath)) {
                 $files = glob($exportsPath . '/*');
@@ -167,4 +171,14 @@ class Kernel extends ConsoleKernel
 
         require base_path('routes/console.php');
     }
-} 
+
+    protected $commands = [
+    \App\Console\Commands\UpdateSeanceEmploiId::class,
+  ];
+
+  protected $routeMiddleware = [
+    // autres middlewares...
+    'enseignant' => \App\Http\Middleware\EnseignantMiddleware::class,
+];
+
+}

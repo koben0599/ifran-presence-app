@@ -194,11 +194,11 @@
                                         @endif
                                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                             <div class="flex space-x-3">
-                                                <a href="{{ route('admin.users.edit', $user) }}"
+                                                <a href="{{ route('admin.users.edit', $user->id) }}"
                                                    class="text-blue-600 hover:text-blue-900 font-medium">
                                                     Éditer
                                                 </a>
-                                                <form action="{{ route('admin.users.destroy', $user) }}" method="POST"
+                                                <form action="{{ route('admin.users.destroy', $user->id) }}" method="POST"
                                                       onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ?')"
                                                       class="inline">
                                                     @csrf

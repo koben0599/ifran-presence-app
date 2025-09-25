@@ -178,14 +178,10 @@
             <div class="mb-6">
                 <h3 class="text-lg font-semibold text-blue-900 mb-2">Classe : {{ $data['classe']->nom }}</h3>
                 <div id="accordion-{{ $classeId }}">
-                    @forelse($data['emplois'] as $dateSemaine => $emplois)
-                        @php
-                            $dateDebut = \Carbon\Carbon::parse($dateSemaine);
-                            $dateFin = $emplois->first()->date_fin_semaine;
-                        @endphp
+                    @forelse($data['emplois'] as $dateSemaine => $semaineData)
                         <div class="border rounded-lg mb-2 overflow-hidden">
                             <button type="button" class="w-full flex justify-between items-center px-6 py-4 bg-blue-50 hover:bg-blue-100 focus:outline-none focus:bg-blue-100 transition" data-accordion-toggle="accordion-{{ $classeId }}-{{ $dateSemaine }}">
-                                <span class="font-semibold text-blue-800">Semaine du {{ $dateDebut->format('d/m/Y') }} au {{ \Carbon\Carbon::parse($dateFin)->format('d/m/Y') }}</span>
+                                <span class="font-semibold text-blue-800">Semaine du {{ $semaineData['date_debut_formatee'] }} au {{ $semaineData['date_fin_formatee'] }}</span>
                                 <svg class="w-5 h-5 text-blue-600 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                                 </svg>
@@ -203,7 +199,7 @@
                                         </tr>
                                     </thead>
                                     <tbody class="bg-white divide-y divide-gray-200">
-                                        @foreach($emplois as $emploi)
+                                        @foreach($semaineData['emplois'] as $emploi)
                                         <tr>
                                             <td class="px-4 py-2 whitespace-nowrap text-sm font-medium text-gray-900">
                                                 {{ ucfirst($emploi->jour_semaine) }}

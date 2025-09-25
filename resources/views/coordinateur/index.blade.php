@@ -32,26 +32,16 @@
 <div class="min-h-screen bg-gray-50 py-8">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 <!-- Messages de statut -->
-@if (session('success'))
-    <div class="mb-6 p-4 bg-green-100 border border-green-400 text-green-700 rounded-lg animate-fade-in-up">
+@foreach($messages as $message)
+    <div class="mb-6 p-4 {{ $message['type'] === 'success' ? 'bg-green-100 border-green-400 text-green-700' : 'bg-red-100 border-red-400 text-red-700' }} rounded-lg animate-fade-in-up">
         <div class="flex items-center">
             <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
             </svg>
-            {{ session('success') }}
+            {{ $message['content'] }}
         </div>
     </div>
-@endif
-@if (session('error'))
-    <div class="mb-6 p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg animate-fade-in-up">
-        <div class="flex items-center">
-            <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-            </svg>
-            {{ session('error') }}
-        </div>
-    </div>
-@endif
+@endforeach
 
 <!-- Statistiques rapides -->
 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
@@ -73,36 +63,28 @@
 <div>
     <!-- Onglets de période -->
     <div class="flex space-x-2 mb-4">
-        <a href="?periode=avenir{{ request('classe') ? '&classe='.request('classe') : '' }}{{ request('type') ? '&type='.request('type') : '' }}{{ request('date') ? '&date='.request('date') : '' }}" class="px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-all duration-200 {{ $periode === 'avenir' ? 'border-blue-600 text-blue-700 bg-blue-50' : 'border-transparent text-gray-600 hover:bg-gray-100' }}">À venir</a>
-        <a href="?periode=en_cours{{ request('classe') ? '&classe='.request('classe') : '' }}{{ request('type') ? '&type='.request('type') : '' }}{{ request('date') ? '&date='.request('date') : '' }}" class="px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-all duration-200 {{ $periode === 'en_cours' ? 'border-green-600 text-green-700 bg-green-50' : 'border-transparent text-gray-600 hover:bg-gray-100' }}">En cours</a>
-        <a href="?periode=precedent{{ request('classe') ? '&classe='.request('classe') : '' }}{{ request('type') ? '&type='.request('type') : '' }}{{ request('date') ? '&date='.request('date') : '' }}" class="px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-all duration-200 {{ $periode === 'precedent' ? 'border-gray-600 text-gray-700 bg-gray-50' : 'border-transparent text-gray-600 hover:bg-gray-100' }}">Précédentes</a>
+        @foreach($periodTabs as $tab)
+            <a href="{{ $tab['url'] }}" class="px-4 py-2 rounded-t-lg font-semibold border-b-2 transition-all duration-200 {{ $tab['active'] ? 'border-blue-600 text-blue-700 bg-blue-50' : 'border-transparent text-gray-600 hover:bg-gray-100' }}">{{ $tab['label'] }}</a>
+        @endforeach
     </div>
     <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-3 md:mb-4 gap-2 md:gap-4">
-        <h2 class="text-lg md:text-xl font-semibold">
-            @if($periode === 'avenir')
-                Séances à venir
-            @elseif($periode === 'en_cours')
-                Séances en cours
-            @else
-                Séances précédentes
-            @endif
-        </h2>
+        <h2 class="text-lg md:text-xl font-semibold">{{ $periodTitle }}</h2>
         <div class="flex flex-wrap gap-2 md:gap-4">
             <form method="GET" class="flex flex-wrap gap-2 md:gap-4 items-center">
                 <select name="classe" class="rounded border-gray-300 text-xs md:text-sm">
                     <option value="">Toutes les classes</option>
-                    @foreach(auth()->user()->classes as $classe)
-                        <option value="{{ $classe->id }}" @if(request('classe') == $classe->id) selected @endif>{{ $classe->nom }}</option>
+                    @foreach($classes as $classe)
+                        <option value="{{ $classe->id }}" {{ $selectedClasse == $classe->id ? 'selected' : '' }}>{{ $classe->nom }}</option>
                     @endforeach
                 </select>
                 <select name="type" class="rounded border-gray-300 text-xs md:text-sm">
                     <option value="">Tous types</option>
-                    <option value="presentiel" @if(request('type')=='presentiel') selected @endif>Présentiel</option>
-                    <option value="elearning" @if(request('type')=='elearning') selected @endif>E-learning</option>
-                    <option value="workshop" @if(request('type')=='workshop') selected @endif>Workshop</option>
+                    <option value="presentiel" {{ $selectedType == 'presentiel' ? 'selected' : '' }}>Présentiel</option>
+                    <option value="elearning" {{ $selectedType == 'elearning' ? 'selected' : '' }}>E-learning</option>
+                    <option value="workshop" {{ $selectedType == 'workshop' ? 'selected' : '' }}>Workshop</option>
                 </select>
-                <input type="date" name="date" value="{{ request('date') }}" class="rounded border-gray-300 text-xs md:text-sm" />
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Recherche module, enseignant..." class="rounded border-gray-300 text-xs md:text-sm" />
+                <input type="date" name="date" value="{{ $selectedDate }}" class="rounded border-gray-300 text-xs md:text-sm" />
+                <input type="text" name="search" value="{{ $selectedSearch }}" placeholder="Recherche module, enseignant..." class="rounded border-gray-300 text-xs md:text-sm" />
                 <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-xs md:text-sm flex items-center gap-1"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4-4m0 0A7 7 0 1010 17a7 7 0 007-7z"/></svg>Filtrer</button>
             </form>
         </div>
@@ -120,46 +102,25 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse($seances->sortByDesc('date_debut') as $seance)
+                @forelse($seances as $seance)
                     <tr class="hover:bg-blue-50 transition-all duration-300 animate-fade-in-up group">
                         <td class="px-2 md:px-4 py-2 flex items-center gap-2">
-                            @if($seance->etat === 'À venir')
-                                <span class="inline-block px-2 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-semibold animate-pulse">À venir</span>
-                            @elseif($seance->etat === 'En cours')
-                                <span class="inline-block px-2 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold animate-pulse">En cours</span>
-                                @if($seance->is_today)
-                                    <span class="inline-block px-2 py-1 rounded-full bg-yellow-100 text-yellow-700 text-xs font-semibold ml-1 animate-bounce">Nouveau</span>
-                                @endif
-                            @elseif($seance->etat === 'Précédente' && !$seance->expiree)
-                                <span class="inline-block px-2 py-1 rounded-full bg-gray-100 text-gray-700 text-xs font-semibold">Précédente</span>
-                            @elseif($seance->expiree)
-                                <span class="inline-block px-2 py-1 rounded-full bg-red-100 text-red-700 text-xs font-semibold animate-fade-in">Expirée</span>
-                            @endif
-                            {{ $seance->module->nom ?? '-' }}
+                            <span class="inline-block px-2 py-1 rounded-full {{ $seance->status_class }}">{{ $seance->status_label }}</span>
+                            {{ $seance->module_nom }}
                         </td>
-                        <td class="px-2 md:px-4 py-2">{{ $seance->classe->nom ?? '-' }}</td>
-                        <td class="px-2 md:px-4 py-2 whitespace-nowrap">{{ \Carbon\Carbon::parse($seance->date_debut)->format('d/m/Y H:i') }}</td>
+                        <td class="px-2 md:px-4 py-2">{{ $seance->classe_nom }}</td>
+                        <td class="px-2 md:px-4 py-2 whitespace-nowrap">{{ $seance->date_formatee }}</td>
                         <td class="px-2 md:px-4 py-2 whitespace-nowrap capitalize">
-                            @if($seance->type === 'presentiel')
-                                <span class="inline-block px-2 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">Présentiel</span>
-                            @elseif($seance->type === 'elearning')
-                                <span class="inline-block px-2 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-semibold">E-learning</span>
-                            @elseif($seance->type === 'workshop')
-                                <span class="inline-block px-2 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-semibold">Workshop</span>
-                            @else
-                                <span class="inline-block px-2 py-1 rounded-full bg-gray-100 text-gray-700 text-xs font-semibold">{{ ucfirst($seance->type) }}</span>
-                            @endif
+                            <span class="inline-block px-2 py-1 rounded-full {{ $seance->type_class }}">{{ $seance->type_label }}</span>
                         </td>
-                        <td class="px-2 md:px-4 py-2">{{ $seance->enseignant->prenom ?? '-' }} {{ $seance->enseignant->nom ?? '' }}</td>
+                        <td class="px-2 md:px-4 py-2">{{ $seance->enseignant_nom }}</td>
                         <td class="px-2 md:px-4 py-2 text-center">
-                            @if($seance->presence_saisie)
+                            @if($seance->action_type === 'voir')
                                 <a href="{{ route('coordinateur.seances.presences', $seance) }}" class="inline-block bg-gray-200 hover:bg-gray-300 text-gray-800 px-2 py-1 rounded text-xs md:text-sm mb-1 transition-all duration-200 hover:scale-105">Voir</a>
-                            @elseif($seance->saisie_possible && $seance->can_saisir)
+                            @elseif($seance->action_type === 'saisir')
                                 <a href="{{ route('coordinateur.seances.presences', $seance) }}" class="inline-block bg-blue-500 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs md:text-sm mr-1 mb-1 shadow-md transform transition-all duration-200 hover:scale-105 focus:scale-105 focus:ring-2 focus:ring-blue-300">Saisir présence</a>
-                            @elseif($seance->type === 'presentiel')
-                                <span class="inline-block px-2 py-1 rounded-full bg-gray-100 text-gray-500 text-xs font-semibold">Saisie réservée à l’enseignant</span>
-                            @elseif($seance->expiree)
-                                <span class="inline-block px-2 py-1 rounded-full bg-gray-200 text-gray-500 text-xs font-semibold">Saisie expirée</span>
+                            @else
+                                <span class="inline-block px-2 py-1 rounded-full bg-gray-100 text-gray-500 text-xs font-semibold">{{ $seance->action_label }}</span>
                             @endif
                         </td>
                     </tr>
@@ -181,7 +142,6 @@
 </div>
 @endsection
 
-@php use Carbon\Carbon; @endphp
 <!-- Animation fade-in -->
 <style>
 @keyframes fadeInUp {

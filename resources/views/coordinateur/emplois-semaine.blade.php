@@ -65,7 +65,7 @@
         @forelse($emploisParClasse as $classeId => $data)
             @php
                 $classe = $data['classe'];
-                $emplois = $data['emplois'];
+                $emploisJourPeriode = $data['emplois'];
             @endphp
             <div class="bg-white rounded-xl shadow-lg overflow-hidden mb-8">
                 <div class="px-6 py-4 bg-gradient-to-r from-blue-50 to-purple-50 border-b border-gray-200">
@@ -101,7 +101,7 @@
                             @foreach($joursSemaine as $jour)
                                 @foreach($periodes as $periodeKey => $periode)
                                     @php
-                                        $emplois = $emplois[$jour][$periodeKey] ?? collect();
+                                        $emplois = $emploisJourPeriode[$jour][$periodeKey] ?? collect();
                                     @endphp
 
                                     <tr class="hover:bg-blue-50 transition-all duration-200">
@@ -186,12 +186,7 @@
                                                 @foreach($emplois as $emploi)
                                                     <div class="mb-2">
                                                         <div class="flex space-x-2">
-                                                            @php
-                                                                $coordinateurClasseIds = auth()->user()->classes()->pluck('classes.id')->toArray();
-                                                                $peutModifier = in_array($emploi->classe_id, $coordinateurClasseIds);
-                                                            @endphp
-
-                                                            @if($peutModifier)
+                                                            @if($emploi->peutModifier)
                                                                 <a href="{{ route('coordinateur.emplois.edit', $emploi) }}" class="text-blue-600 hover:text-blue-900 bg-blue-100 hover:bg-blue-200 px-2 py-1 rounded text-xs transition-colors">
                                                                     Modifier
                                                                 </a>

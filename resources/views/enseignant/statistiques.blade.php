@@ -24,17 +24,6 @@
 
     <!-- Cartes de statistiques générales -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        @php
-            $totalSeances = 0;
-            $totalPresences = 0;
-            $totalPresents = 0;
-            foreach($stats as $stat) {
-                $totalPresences += $stat['total'];
-                $totalPresents += $stat['present'];
-            }
-            $tauxMoyen = $totalPresences > 0 ? round(($totalPresents / $totalPresences) * 100) : 0;
-        @endphp
-        
         <div class="bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg shadow-lg p-6 text-white">
             <div class="flex items-center justify-between">
                 <div>
@@ -125,18 +114,9 @@
                             <td class="px-4 py-4 whitespace-nowrap">
                                 <div class="flex items-center">
                                     <div class="w-16 bg-gray-200 rounded-full h-2 mr-2">
-                                        <div class="h-2 rounded-full transition-all duration-300 
-                                            @if($stat['taux'] >= 80) bg-green-500
-                                            @elseif($stat['taux'] >= 60) bg-yellow-500
-                                            @else bg-red-500
-                                            @endif" 
-                                             style="width: {{ $stat['taux'] }}%"></div>
+                                        <div class="h-2 rounded-full transition-all duration-300 {{ $stat['bg_class'] }}" style="width: {{ $stat['taux'] }}%"></div>
                                     </div>
-                                    <span class="text-sm font-medium 
-                                        @if($stat['taux'] >= 80) text-green-600
-                                        @elseif($stat['taux'] >= 60) text-yellow-600
-                                        @else text-red-600
-                                        @endif">
+                                    <span class="text-sm font-medium {{ $stat['text_class'] }}">
                                         {{ $stat['taux'] }}%
                                     </span>
                                 </div>
@@ -264,21 +244,5 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 @endif
 
-<style>
-/* Animations personnalisées */
-.card-hover {
-    transition: all 0.3s ease;
-}
-
-.card-hover:hover {
-    transform: translateY(-2px);
-}
-
-/* Responsive design */
-@media (max-width: 768px) {
-    .grid {
-        grid-template-columns: 1fr;
-    }
-}
-</style>
-@endsection 
+<link rel="stylesheet" href="{{ asset('css/statistiques.css') }}">
+@endsection

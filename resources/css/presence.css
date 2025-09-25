@@ -1,0 +1,38 @@
+
+.presence-select {
+    transition: all 0.2s ease;
+}
+.presence-select:focus {
+    transform: scale(1.02);
+}
+.quick-present:hover,
+.quick-retard:hover,
+.quick-absent:hover {
+    transform: translateY(-1px);
+}
+.student-row.bg-blue-100 {
+    background-color: #ebf8ff !important;
+}
+@media (max-width: 768px) {
+    .container {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+    }
+    table {
+        font-size: 0.85rem;
+    }
+    th, td {
+        padding-left: 0.25rem !important;
+        padding-right: 0.25rem !important;
+    }
+    .presence-select {
+        min-width: 90px;
+    }
+    .student-row {
+        min-height: 48px;
+    }
+    .flex.items-center.space-x-2 > * {
+        font-size: 0.85rem;
+    }
+}
+

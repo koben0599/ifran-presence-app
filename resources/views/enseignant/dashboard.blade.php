@@ -12,7 +12,7 @@
             <div class="flex items-center space-x-4">
                 <div class="text-right">
                     <p class="text-sm text-gray-600">Aujourd'hui</p>
-                    <p class="text-lg font-semibold text-gray-900">{{ now()->format('d/m/Y') }}</p>
+                    <p class="text-lg font-semibold text-gray-900">{{ $aujourdhui }}</p>
                 </div>
             </div>
         </div>
@@ -25,7 +25,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-blue-100 text-sm">Séances aujourd'hui</p>
-                    <p class="text-3xl font-bold">{{ $seances->where('date_debut', '>=', now()->startOfDay())->where('date_debut', '<=', now()->endOfDay())->count() }}</p>
+                    <p class="text-3xl font-bold">{{ $seancesAujourdhui }}</p>
                 </div>
                 <div class="bg-blue-400 rounded-full p-3">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -40,7 +40,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-green-100 text-sm">Cette semaine</p>
-                    <p class="text-3xl font-bold">{{ $seances->where('date_debut', '>=', now()->startOfWeek())->where('date_debut', '<=', now()->endOfWeek())->count() }}</p>
+                    <p class="text-3xl font-bold">{{ $seancesCetteSemaine }}</p>
                 </div>
                 <div class="bg-green-400 rounded-full p-3">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -55,9 +55,7 @@
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-purple-100 text-sm">Taux de présence</p>
-                    <p class="text-3xl font-bold">
-                        {{ $tauxMoyen }}%
-                    </p>
+                    <p class="text-3xl font-bold">{{ $tauxMoyen }}%</p>
                 </div>
                 <div class="bg-purple-400 rounded-full p-3">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -80,7 +78,7 @@
                     </svg>
                 </div>
             </div>
-            <a href="{{ route('enseignant.presences') }}" class="block mt-3 text-orange-100 hover:text-white text-sm font-medium">
+            <a href="{{ route('enseignant.seances') }}" class="block mt-3 text-orange-100 hover:text-white text-sm font-medium">
                 Voir mes séances →
             </a>
         </div>
@@ -108,37 +106,25 @@
                 @foreach($seancesFutures->take(5) as $seance)
                 <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
                     <div class="flex items-center space-x-3">
-                        <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
-                            @if($seance->type === 'presentiel')
-                                <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
-                                </svg>
-                            @elseif($seance->type === 'elearning')
-                                <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
-                                </svg>
-                            @else
-                                <svg class="w-5 h-5 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
-                                </svg>
-                            @endif
+                        <div class="w-10 h-10 rounded-full {{ $seance->type_class }} flex items-center justify-center">
+                            <svg class="w-5 h-5 {{ $seance->type_icon_color }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $seance->type_icon_path }}"></path>
+                            </svg>
                         </div>
                         <div>
-                            <p class="font-medium text-gray-900">{{ $seance->module->nom ?? 'Module non défini' }}</p>
-                            <p class="text-sm text-gray-600">{{ $seance->classe->nom ?? 'Classe non définie' }} • {{ \Carbon\Carbon::parse($seance->date_debut)->format('d/m H:i') }}</p>
+                            <p class="font-medium text-gray-900">{{ $seance->module_nom }}</p>
+                            <p class="text-sm text-gray-600">{{ $seance->classe_nom }} • {{ $seance->date_formattee }}</p>
                         </div>
                     </div>
                     <div class="flex items-center space-x-2">
                         @if($seance->can_saisir)
-                            <a href="{{ route('seances.saisie', $seance->id) }}"
+                            <a href="{{ route('enseignant.saisir-presence', $seance->id) }}"
                                class="bg-blue-600 text-white text-xs px-3 py-1 rounded-lg hover:bg-blue-700 transition-colors">
                                 Saisir
                             </a>
                         @endif
-
-                        {{-- Icône "Voir" seulement pour les séances qui ont commencé --}}
                         @if($seance->has_begun)
-                            <a href="{{ route('seances.saisie', $seance->id) }}"
+                            <a href="{{ route('enseignant.saisir-presence', $seance->id) }}"
                                class="text-gray-400 hover:text-gray-600">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
@@ -156,7 +142,6 @@
         <!-- Statistiques rapides -->
         <div class="bg-white rounded-lg shadow p-6">
             <h2 class="text-xl font-semibold mb-4">Taux de présence par classe</h2>
-
             <div class="space-y-4">
                 @foreach($stats as $classe => $stat)
                 <div>
@@ -165,7 +150,7 @@
                         <p class="text-sm text-gray-600">{{ $stat['taux'] }}%</p>
                     </div>
                     <div class="w-full bg-gray-200 rounded-full h-2">
-                        <div class="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                        <div class="{{ $stat['bar_class'] }} h-2 rounded-full transition-all duration-300"
                              style="width: {{ $stat['taux'] }}%"></div>
                     </div>
                     <p class="text-xs text-gray-500 mt-1">
@@ -185,14 +170,45 @@
             <canvas id="presenceChart"></canvas>
         </div>
     </div>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+   <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const ctx = document.getElementById('presenceChart').getContext('2d');
+            try {
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: @json($chartClasses, JSON_HEX_QUOT | JSON_HEX_TAG),
+                        datasets: [{
+                            label: 'Taux de présence (%)',
+                            data: @json($chartData, JSON_HEX_QUOT | JSON_HEX_TAG),
+                            borderColor: 'rgb(59, 130, 246)',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            tension: 0.1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100
+                            }
+                        }
+                    }
+                });
+            } catch (e) {
+                console.error('Erreur lors de l\'initialisation du graphique:', e);
+            }
+        });
+    </script>
     @endif
 
     <!-- Alertes étudiants à risque -->
     <div class="bg-white rounded-lg shadow p-6">
         <h2 class="text-xl font-semibold mb-4">Étudiants à risque</h2>
-
-
-
         @if(!empty($etudiantsRisque))
         <div class="overflow-x-auto">
             <table class="min-w-full">
@@ -258,9 +274,9 @@
     <div class="bg-white rounded-lg shadow p-6 mb-8">
         <div class="flex items-center justify-between mb-6">
             <div>
-                <h2 class="text-xl font-semibold">Mon Emploi du Temps - Semaine {{ \Carbon\Carbon::now()->weekOfYear }}</h2>
+                <h2 class="text-xl font-semibold">Mon Emploi du Temps - Semaine {{ $semaineNumero }}</h2>
                 <p class="text-gray-600 text-sm">
-                    Du {{ \Carbon\Carbon::now()->startOfWeek()->format('d/m/Y') }} au {{ \Carbon\Carbon::now()->endOfWeek()->format('d/m/Y') }}
+                    Du {{ $debutSemaine }} au {{ $finSemaine }}
                 </p>
             </div>
             <div class="flex items-center space-x-2">
@@ -269,8 +285,6 @@
                 </a>
             </div>
         </div>
-
-
 
         @if($emploisDuTemps->isEmpty())
         <div class="text-center py-8">
@@ -285,14 +299,12 @@
             @foreach($joursSemaine as $jour)
             <div class="border border-gray-200 rounded-lg">
                 <div class="bg-gray-50 px-4 py-3 border-b border-gray-200">
-                    <h3 class="font-semibold text-gray-900 capitalize">{{ $jour }}</h3>
-                    <p class="text-sm text-gray-600">
-                        {{ \Carbon\Carbon::now()->startOfWeek()->addDays(array_search($jour, $joursSemaine))->format('d/m') }}
-                    </p>
+                    <h3 class="font-semibold text-gray-900 capitalize">{{ $jour['nom'] }}</h3>
+                    <p class="text-sm text-gray-600">{{ $jour['date'] }}</p>
                 </div>
                 <div class="p-4 space-y-3">
-                    @if(isset($emploisDuTemps[$jour]))
-                        @foreach($emploisDuTemps[$jour] as $emploi)
+                    @if(isset($emploisDuTemps[$jour['nom']]))
+                        @foreach($emploisDuTemps[$jour['nom']] as $emploi)
                         <div class="bg-white border border-gray-200 rounded-lg p-3 hover:shadow-md transition-shadow">
                             <div class="flex items-start justify-between mb-2">
                                 <div class="flex-1">
@@ -300,22 +312,11 @@
                                     <p class="text-xs text-gray-600">{{ $emploi->classe->nom }}</p>
                                 </div>
                                 <div class="ml-2">
-                                    @if($emploi->type === 'presentiel')
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                            Présentiel
-                                        </span>
-                                    @elseif($emploi->type === 'elearning')
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                            E-learning
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
-                                            Workshop
-                                        </span>
-                                    @endif
+                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium {{ $emploi->type_class }}">
+                                        {{ $emploi->type_label }}
+                                    </span>
                                 </div>
                             </div>
-
                             <div class="space-y-1">
                                 <div class="flex items-center text-xs text-gray-600">
                                     <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -331,14 +332,13 @@
                                 </div>
                                 @if($emploi->commentaires)
                                 <div class="text-xs text-gray-500 bg-gray-50 p-2 rounded">
-                                    <strong>Note :</strong> {{ Str::limit($emploi->commentaires, 50) }}
+                                    <strong>Note :</strong> {{ \Illuminate\Support\Str::limit($emploi->commentaires, 50) }}
                                 </div>
                                 @endif
                             </div>
-
                             @if($emploi->peut_saisir)
                             <div class="mt-3 pt-3 border-t border-gray-100">
-                                <a href="{{ route('seances.saisie', $emploi->id) }}"
+                                <a href="{{ route('enseignant.saisir-presence', $emploi->id) }}"
                                    class="w-full bg-blue-600 text-white text-xs px-3 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center">
                                     <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
@@ -371,42 +371,9 @@
                         </div>
                     @endif
                 </div>
-            </div>
             @endforeach
         </div>
         @endif
     </div>
 </div>
-
-@if(!empty($chartClasses) && !empty($chartData))
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const ctx = document.getElementById('presenceChart').getContext('2d');
-        new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: @json($chartClasses),
-                datasets: [{
-                    label: 'Taux de présence (%)',
-                    data: @json($chartData),
-                    borderColor: 'rgb(59, 130, 246)',
-                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                    tension: 0.1
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        max: 100
-                    }
-                }
-            }
-        });
-    });
-</script>
-@endif
 @endsection

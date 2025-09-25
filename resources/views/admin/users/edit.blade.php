@@ -17,6 +17,7 @@
         </div>
         <h1 class="text-2xl font-bold text-center text-gray-800 mb-2">Modifier l'utilisateur</h1>
         <p class="text-center text-gray-500 mb-8">Mettez à jour les informations de l'utilisateur.</p>
+        <h2 class="text-center text-sm text-gray-600 mb-4">ID utilisateur : {{ $user->id }} | Nom complet : {{ $user->prenom }} {{ $user->nom }}</h2>
         <form action="{{ route('admin.users.update', $user->id) }}" method="POST" enctype="multipart/form-data" class="w-full max-w-lg mx-auto" novalidate>
             @csrf
             @method('PUT')
@@ -28,7 +29,7 @@
                         </svg>
                         Nom
                     </label>
-                    <input class="appearance-none block w-full bg-gray-200 text-gray-700 border border-gray-200 rounded py-3 px-4 mb-3 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('nom') border-red-500 @enderror"
+                    <input class="appearance-none block w-full bg-gray-200 text-gray-700 border rounded py-3 px-4 mb-3 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('nom') border-red-500 @else border-gray-200 @enderror"
                            id="nom" name="nom" type="text" value="{{ old('nom', $user->nom) }}"
                            placeholder="Nom" required minlength="2" maxlength="255">
                     @error('nom')
@@ -42,7 +43,7 @@
                         </svg>
                         Prénom
                     </label>
-                    <input class="appearance-none block w-full bg-gray-200 text-gray-700 border border-gray-200 rounded py-3 px-4 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('prenom') border-red-500 @enderror"
+                    <input class="appearance-none block w-full bg-gray-200 text-gray-700 border rounded py-3 px-4 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('prenom') border-red-500 @else border-gray-200 @enderror"
                            id="prenom" name="prenom" type="text" value="{{ old('prenom', $user->prenom) }}"
                            placeholder="Prénom" required minlength="2" maxlength="255">
                     @error('prenom')
@@ -60,7 +61,7 @@
                         </svg>
                         Email
                     </label>
-                    <input class="appearance-none block w-full bg-gray-200 text-gray-700 border border-gray-200 rounded py-3 px-4 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('email') border-red-500 @enderror"
+                    <input class="appearance-none block w-full bg-gray-200 text-gray-700 border rounded py-3 px-4 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('email') border-red-500 @else border-gray-200 @enderror"
                            id="email" name="email" type="email" value="{{ old('email', $user->email) }}"
                            placeholder="adresse@email.com" required>
                     @error('email')
@@ -78,7 +79,7 @@
                         Rôle
                     </label>
                     <div class="relative">
-                        <select class="block appearance-none w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 pr-8 rounded leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('role') border-red-500 @enderror"
+                        <select class="block appearance-none w-full bg-gray-200 border rounded py-3 px-4 pr-8 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('role') border-red-500 @else border-gray-200 @enderror"
                                 id="role" name="role" required>
                             @foreach($roles as $role)
                                 <option value="{{ $role }}" @if(old('role', $user->role) == $role) selected @endif>{{ ucfirst($role) }}</option>
@@ -100,7 +101,7 @@
                         Classe
                     </label>
                     <div class="relative">
-                        <select class="block appearance-none w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 pr-8 rounded leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('classe_id') border-red-500 @enderror"
+                        <select class="block appearance-none w-full bg-gray-200 border rounded py-3 px-4 pr-8 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('classe_id') border-red-500 @else border-gray-200 @enderror"
                                 id="classe_id" name="classe_id">
                             <option value="">Sélectionner une classe</option>
                             @foreach($classes as $classe)
@@ -144,8 +145,7 @@
                     @endif
 
                     <div class="relative">
-                        <select class="block appearance-none w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 pr-8 rounded leading-tight focus:outline-none focus:bg-white focus:border-indigo-500"
-                                id="classes" name="classes[]" multiple>
+                        <select class="block appearance-none w-full bg-gray-200 border rounded py-3 px-4 pr-8 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500" id="classes" name="classes[]" multiple>
                             @foreach($classes as $classe)
                                 <option value="{{ $classe->id }}"
                                     @if($user->role === 'coordinateur' && $user->classes->contains($classe->id)) selected @endif>
@@ -169,8 +169,7 @@
                         Enfants (Étudiants)
                     </label>
                     <div class="relative">
-                        <select class="block appearance-none w-full bg-gray-200 border border-gray-200 text-gray-700 py-3 px-4 pr-8 rounded leading-tight focus:outline-none focus:bg-white focus:border-indigo-500"
-                                id="enfants" name="enfants[]" multiple>
+                        <select class="block appearance-none w-full bg-gray-200 border rounded py-3 px-4 pr-8 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500" id="enfants" name="enfants[]" multiple>
                             @php
                                 $etudiantsParClasse = $etudiants->groupBy(function($etudiant) {
                                     return $etudiant->classes->first()?->nom ?? 'Aucune classe';
@@ -203,7 +202,7 @@
                         </svg>
                         Nouveau mot de passe
                     </label>
-                    <input class="appearance-none block w-full bg-gray-200 text-gray-700 border border-gray-200 rounded py-3 px-4 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('password') border-red-500 @enderror"
+                    <input class="appearance-none block w-full bg-gray-200 text-gray-700 border rounded py-3 px-4 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('password') border-red-500 @else border-gray-200 @enderror"
                            id="password" name="password" type="password"
                            placeholder="Laissez vide pour ne pas changer" minlength="8">
                     <p class="text-gray-500 text-xs italic mt-1">Minimum 8 caractères. Laissez vide pour conserver le mot de passe actuel.</p>
@@ -221,7 +220,7 @@
                         </svg>
                         Photo de profil
                     </label>
-                    <input class="appearance-none block w-full bg-gray-200 text-gray-700 border border-gray-200 rounded py-3 px-4 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('photo') border-red-500 @enderror"
+                    <input class="appearance-none block w-full bg-gray-200 text-gray-700 border rounded py-3 px-4 leading-tight focus:outline-none focus:bg-white focus:border-indigo-500 @error('photo') border-red-500 @else border-gray-200 @enderror"
                            id="photo" name="photo" type="file" accept="image/*">
                     <p class="text-gray-500 text-xs italic mt-1">Formats acceptés : JPG, PNG, GIF (max 2MB)</p>
                     @error('photo')

@@ -8,6 +8,11 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.js',
+
+                'resources/js/notifications.js',
+                'resources/js/notifications-page.js',
+                'resources/js/statistiques.js',
+                'resources/css/statistiques.css'
             ],
             refresh: true,
         }),

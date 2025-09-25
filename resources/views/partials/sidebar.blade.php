@@ -4,11 +4,11 @@
 
         <div class="flex items-center space-x-3 mb-6 sm:mb-8 p-3 sm:p-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl">
             <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-r from-blue-400 to-purple-500 flex items-center justify-center text-white font-bold text-sm sm:text-lg shadow-lg overflow-hidden">
-                <img src="{{ $user->profile_photo_url }}" alt="Photo profil" class="w-full h-full rounded-full object-cover" onerror="this.style.display='none';this.parentNode.innerHTML='{{ $user->initials }}';">
+                <img src="{{ $authUser->profile_photo_url }}" alt="Photo profil" class="w-full h-full rounded-full object-cover" onerror="this.style.display='none';this.parentNode.innerHTML='{{ $authUser->initials }}';">
             </div>
             <div class="flex-1 min-w-0">
-                <p class="text-sm sm:text-base font-semibold text-gray-800 truncate">{{ $user->display_name }}</p>
-                <p class="text-xs sm:text-sm text-gray-500 capitalize">{{ $user->role }}</p>
+                <p class="text-sm sm:text-base font-semibold text-gray-800 truncate">{{ $authUser->display_name }}</p>
+                <p class="text-xs sm:text-sm text-gray-500 capitalize">{{ $authUser->role }}</p>
                 <div class="flex items-center mt-1">
                     <div class="w-2 h-2 bg-green-400 rounded-full animate-pulse mr-2"></div>
                     <span class="text-xs text-green-600">En ligne</span>
@@ -18,7 +18,7 @@
 
         <!-- Menu de navigation -->
         <nav class="space-y-2">
-        @if($user->isAdmin())
+        @if($authUser->isAdmin())
                 <div class="space-y-2">
                     <div class="px-3 sm:px-4 py-2">
                         <h3 class="text-xs sm:text-sm font-semibold text-gray-500 uppercase tracking-wider">Administration</h3>
@@ -103,7 +103,7 @@
                 </div>
             @endif
 
-            @if($user->isCoordinateur())
+            @if($authUser->isCoordinateur())
                 <div class="space-y-2">
                     <div class="px-3 sm:px-4 py-2">
                         <h3 class="text-xs sm:text-sm font-semibold text-gray-500 uppercase tracking-wider">Coordination</h3>
@@ -114,7 +114,7 @@
                         </svg>
                         Tableau de bord
                     </a>
-                    <a href="{{ route('coordinateur.emplois.index') }}" class="flex items-center space-x-3 p-3 sm:p-4 text-gray-700 hover:bg-blue-50 hover:text-blue-600 rounded-lg transition-all duration-300 group">
+                    <a href="{{ route('coordinateur.emplois') }}" class="flex items-center space-x-3 p-3 sm:p-4 text-gray-700 hover:bg-blue-50 hover:text-blue-600 rounded-lg transition-all duration-300 group">
                         <svg class="w-5 h-5 sm:w-6 sm:h-6 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                         </svg>
@@ -152,7 +152,7 @@
                 </div>
             @endif
 
-            @if($user->isEnseignant())
+            @if($authUser->isEnseignant())
                 <div class="space-y-2">
                     <div class="px-3 sm:px-4 py-2">
                         <h3 class="text-xs sm:text-sm font-semibold text-gray-500 uppercase tracking-wider">Enseignement</h3>
@@ -166,18 +166,15 @@
                     </a>
 
                     <a href="{{ route('enseignant.seances') }}" class="flex items-center space-x-3 p-3 sm:p-4 text-gray-700 hover:bg-blue-50 hover:text-blue-600 rounded-lg transition-all duration-300 group">
-                        <svg class="w-5 h-5 sm:w-6 sm:h-6 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
-                        </svg>
-                        <span class="text-sm sm:text-base">Mes séances</span>
-                    </a>
 
-                    <a href="{{ route('enseignant.presences') }}" class="flex items-center space-x-3 p-3 sm:p-4 text-gray-700 hover:bg-blue-50 hover:text-blue-600 rounded-lg transition-all duration-300 group">
+
                         <svg class="w-5 h-5 sm:w-6 sm:h-6 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                         </svg>
                         <span class="text-sm sm:text-base">Saisir présences</span>
                     </a>
+
+
 
                     <a href="{{ route('enseignant.emploi-du-temps') }}" class="flex items-center space-x-3 p-3 sm:p-4 text-gray-700 hover:bg-blue-50 hover:text-blue-600 rounded-lg transition-all duration-300 group">
                         <svg class="w-5 h-5 sm:w-6 sm:h-6 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -202,7 +199,7 @@
                 </div>
             @endif
 
-            @if($user->isEtudiant())
+            @if($authUser->isEtudiant())
                 <div class="space-y-2">
                     <div class="px-3 sm:px-4 py-2">
                         <h3 class="text-xs sm:text-sm font-semibold text-gray-500 uppercase tracking-wider">Étudiant</h3>
@@ -238,7 +235,7 @@
                 </div>
             @endif
 
-            @if($user->isParent())
+            @if($authUser->isParent())
                 <div class="space-y-2">
                     <div class="px-3 sm:px-4 py-2">
                         <h3 class="text-xs sm:text-sm font-semibold text-gray-500 uppercase tracking-wider">Parent</h3>

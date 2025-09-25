@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Controllers;
 
 use App\Models\User;
@@ -33,7 +32,8 @@ class NotificationController extends Controller
             ]);
         }
 
-        return view('notifications.index', compact('notifications'));
+        // Rendre la vue notifications.blade.php
+        return view('notifications', compact('notifications'));
     }
 
     /**
@@ -41,12 +41,13 @@ class NotificationController extends Controller
      */
     public function markAsRead($id)
     {
-        $notification = Notification::where('user_id', Auth::id())
-            ->findOrFail($id);
-
-        $notification->update(['lu' => true]);
-
-        return response()->json(['success' => true]);
+        try {
+            $notification = Notification::where('user_id', Auth::id())->findOrFail($id);
+            $notification->update(['lu' => true]);
+            return response()->json(['success' => true]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => 'Notification non trouvée'], 404);
+        }
     }
 
     /**
@@ -54,11 +55,14 @@ class NotificationController extends Controller
      */
     public function markAllAsRead()
     {
-        Notification::where('user_id', Auth::id())
-            ->where('lu', false)
-            ->update(['lu' => true]);
-
-        return response()->json(['success' => true]);
+        try {
+            Notification::where('user_id', Auth::id())
+                ->where('lu', false)
+                ->update(['lu' => true]);
+            return response()->json(['success' => true]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => 'Erreur lors du marquage'], 500);
+        }
     }
 
     /**
@@ -66,12 +70,13 @@ class NotificationController extends Controller
      */
     public function destroy($id)
     {
-        $notification = Notification::where('user_id', Auth::id())
-            ->findOrFail($id);
-
-        $notification->delete();
-
-        return response()->json(['success' => true]);
+        try {
+            $notification = Notification::where('user_id', Auth::id())->findOrFail($id);
+            $notification->delete();
+            return response()->json(['success' => true]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'error' => 'Notification non trouvée'], 404);
+        }
     }
 
     /**
@@ -79,11 +84,14 @@ class NotificationController extends Controller
      */
     public function getUnreadCount()
     {
-        $count = Notification::where('user_id', Auth::id())
-            ->where('lu', false)
-            ->count();
-
-        return response()->json(['count' => $count]);
+        try {
+            $count = Notification::where('user_id', Auth::id())
+                ->where('lu', false)
+                ->count();
+            return response()->json(['count' => $count]);
+        } catch (\Exception $e) {
+            return response()->json(['count' => 0, 'error' => 'Erreur lors du comptage'], 500);
+        }
     }
 
     /**
@@ -92,6 +100,25 @@ class NotificationController extends Controller
     private function getNotificationsForUser(User $user): array
     {
         $notifications = [];
+
+        // Notifications depuis la base de données
+        $dbNotifications = Notification::where('user_id', $user->id)->get()->map(function ($notification) {
+            return [
+                'id' => $notification->id,
+                'type' => $notification->type,
+                'titre' => $notification->titre,
+                'message' => $notification->message,
+                'niveau' => $notification->niveau ?? 'info',
+                'lu' => (bool)$notification->lu,
+                'created_at' => $notification->created_at->toISOString(),
+                'action_url' => $notification->action_url,
+                'action_text' => $notification->action_text,
+                'css_class' => $this->getCssClass($notification->type, $notification->niveau),
+                'icon' => $this->getIcon($notification->type),
+            ];
+        })->toArray();
+
+        $notifications = array_merge($notifications, $dbNotifications);
 
         // Notifications système
         $notificationsSystem = $this->getSystemNotifications($user);
@@ -131,7 +158,9 @@ class NotificationController extends Controller
                 'lu' => false,
                 'created_at' => $user->created_at->toISOString(),
                 'action_url' => route('dashboard'),
-                'action_text' => 'Voir le tableau de bord'
+                'action_text' => 'Voir le tableau de bord',
+                'css_class' => $this->getCssClass('system', 'info'),
+                'icon' => $this->getIcon('system'),
             ];
         }
 
@@ -146,7 +175,9 @@ class NotificationController extends Controller
                 'lu' => false,
                 'created_at' => now()->toISOString(),
                 'action_url' => null,
-                'action_text' => null
+                'action_text' => null,
+                'css_class' => $this->getCssClass('system', 'warning'),
+                'icon' => $this->getIcon('system'),
             ];
         }
 
@@ -162,7 +193,7 @@ class NotificationController extends Controller
 
         if ($user->role === 'etudiant') {
             $alertes = $this->alerteService->getAlertesEtudiant($user->id);
-            
+
             foreach ($alertes as $alerte) {
                 $notifications[] = [
                     'id' => 'alerte_' . $user->id . '_' . $alerte['type'],
@@ -172,15 +203,17 @@ class NotificationController extends Controller
                     'niveau' => $alerte['niveau'],
                     'lu' => false,
                     'created_at' => now()->toISOString(),
-                    'action_url' => route('etudiant.presences.index'),
-                    'action_text' => 'Voir mes présences'
+                    'action_url' => route('etudiant.absences'),
+                    'action_text' => 'Voir mes absences',
+                    'css_class' => $this->getCssClass('alerte', $alerte['niveau']),
+                    'icon' => $this->getIcon('alerte'),
                 ];
             }
         }
 
         if ($user->role === 'coordinateur') {
             $alertes = $this->alerteService->getAlertesClasse($user->classe_id);
-            
+
             foreach ($alertes as $alerte) {
                 $notifications[] = [
                     'id' => 'alerte_classe_' . $user->classe_id . '_' . $alerte['etudiant']->id,
@@ -191,14 +224,16 @@ class NotificationController extends Controller
                     'lu' => false,
                     'created_at' => now()->toISOString(),
                     'action_url' => route('coordinateur.etudiants.show', $alerte['etudiant']->id),
-                    'action_text' => 'Voir l\'étudiant'
+                    'action_text' => 'Voir l\'étudiant',
+                    'css_class' => $this->getCssClass('alerte', $alerte['alertes'][0]['niveau']),
+                    'icon' => $this->getIcon('alerte'),
                 ];
             }
         }
 
         if ($user->role === 'admin') {
             $alertes = $this->alerteService->getAlertesGlobales();
-            
+
             foreach ($alertes as $alerte) {
                 $notifications[] = [
                     'id' => 'alerte_global_' . $alerte['type'],
@@ -208,8 +243,10 @@ class NotificationController extends Controller
                     'niveau' => $alerte['niveau'],
                     'lu' => false,
                     'created_at' => now()->toISOString(),
-                    'action_url' => route('admin.statistiques.index'),
-                    'action_text' => 'Voir les statistiques'
+                    'action_url' => route('admin.statistiques'),
+                    'action_text' => 'Voir les statistiques',
+                    'css_class' => $this->getCssClass('alerte', $alerte['niveau']),
+                    'icon' => $this->getIcon('alerte'),
                 ];
             }
         }
@@ -224,7 +261,6 @@ class NotificationController extends Controller
     {
         $notifications = [];
 
-        // Notifications de nouvelles séances pour les enseignants
         if ($user->role === 'enseignant') {
             $nouvellesSeances = $user->seancesEnseignant()
                 ->where('created_at', '>=', now()->subDays(1))
@@ -239,13 +275,14 @@ class NotificationController extends Controller
                     'niveau' => 'info',
                     'lu' => false,
                     'created_at' => now()->toISOString(),
-                    'action_url' => route('enseignant.seances.index'),
-                    'action_text' => 'Voir mes séances'
+                    'action_url' => route('enseignant.seances'),
+                    'action_text' => 'Voir mes séances',
+                    'css_class' => $this->getCssClass('seance', 'info'),
+                    'icon' => $this->getIcon('seance'),
                 ];
             }
         }
 
-        // Notifications de nouvelles présences pour les étudiants
         if ($user->role === 'etudiant') {
             $nouvellesPresences = $user->presences()
                 ->where('created_at', '>=', now()->subDays(1))
@@ -260,8 +297,10 @@ class NotificationController extends Controller
                     'niveau' => 'info',
                     'lu' => false,
                     'created_at' => now()->toISOString(),
-                    'action_url' => route('etudiant.presences.index'),
-                    'action_text' => 'Voir mes présences'
+                    'action_url' => route('etudiant.absences'),
+                    'action_text' => 'Voir mes absences',
+                    'css_class' => $this->getCssClass('presence', 'info'),
+                    'icon' => $this->getIcon('presence'),
                 ];
             }
         }
@@ -272,13 +311,14 @@ class NotificationController extends Controller
     /**
      * Créer une notification personnalisée
      */
-    public static function createNotification(User $user, string $titre, string $message, string $type = 'info', string $actionUrl = null, string $actionText = null): void
+    public static function createNotification(User $user, string $titre, string $message, string $type = 'info', string $actionUrl = null, string $actionText = null, string $niveau = 'info'): void
     {
         Notification::create([
             'user_id' => $user->id,
             'titre' => $titre,
             'message' => $message,
             'type' => $type,
+            'niveau' => $niveau,
             'action_url' => $actionUrl,
             'action_text' => $actionText,
             'lu' => false,
@@ -288,12 +328,44 @@ class NotificationController extends Controller
     /**
      * Créer une notification pour tous les utilisateurs d'un rôle
      */
-    public static function createNotificationForRole(string $role, string $titre, string $message, string $type = 'info', string $actionUrl = null, string $actionText = null): void
+    public static function createNotificationForRole(string $role, string $titre, string $message, string $type = 'info', string $actionUrl = null, string $actionText = null, string $niveau = 'info'): void
     {
         $users = User::where('role', $role)->get();
-        
+
         foreach ($users as $user) {
-            self::createNotification($user, $titre, $message, $type, $actionUrl, $actionText);
+            self::createNotification($user, $titre, $message, $type, $actionUrl, $actionText, $niveau);
         }
     }
-} 
+
+    /**
+     * Obtenir la classe CSS pour une notification
+     */
+    private function getCssClass(string $type, string $niveau = 'info'): string
+    {
+        $classes = [
+            'info' => 'bg-blue-50 border-blue-200',
+            'warning' => 'bg-yellow-50 border-yellow-200',
+            'danger' => 'bg-red-50 border-red-200',
+            'success' => 'bg-green-50 border-green-200',
+        ];
+        return $classes[$niveau] ?? 'bg-gray-50 border-gray-200';
+    }
+
+    /**
+     * Obtenir l'icône pour une notification
+     */
+    private function getIcon(string $type): string
+    {
+        $icons = [
+            'info' => 'fas fa-info-circle',
+            'warning' => 'fas fa-exclamation-triangle',
+            'danger' => 'fas fa-times-circle',
+            'success' => 'fas fa-check-circle',
+            'system' => 'fas fa-cog',
+            'alerte' => 'fas fa-exclamation',
+            'seance' => 'fas fa-calendar',
+            'presence' => 'fas fa-user-check',
+        ];
+        return $icons[$type] ?? 'fas fa-bell';
+    }
+}

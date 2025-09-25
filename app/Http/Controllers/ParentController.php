@@ -128,6 +128,15 @@ class ParentController extends Controller
             ];
         }
 
-        return view('parent.absences', compact('absencesParEnfant'));
+        // Calculer le total des absences pour tous les enfants
+        $totalAbsencesAll = collect($absencesParEnfant)->sum(function($data) {
+            return $data['stats']['total_absences'];
+        });
+
+        // Calculer le semestre et l'année scolaire
+        $semestre = now()->month >= 9 ? '1' : '2';
+        $anneeScolaire = now()->year . '/' . (now()->year + 1);
+
+        return view('parent.absences', compact('absencesParEnfant', 'totalAbsencesAll', 'semestre', 'anneeScolaire'));
     }
 }

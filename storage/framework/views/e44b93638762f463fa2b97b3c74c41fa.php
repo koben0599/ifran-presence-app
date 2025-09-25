@@ -1,0 +1,2 @@
+<script src="<?php echo e(asset('js/notifications.js')); ?>"></script>
+<?php /**PATH C:\laravel-site\Proget-final2025\Kobenan_Kouame_anani\Kobenan_Kouame_Anani_B3DEV\ifran-presence-app\resources\views/partials/scripts.blade.php ENDPATH**/ ?>

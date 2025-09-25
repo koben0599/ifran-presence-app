@@ -283,10 +283,14 @@ class StatistiqueController extends Controller
                 ->where('statut', 'present')
                 ->count();
 
+            $taux = $totalPresences > 0 ? round(($presents / $totalPresences) * 100, 2) : 0;
+
             $stats[$classeNom] = [
                 'total' => $totalPresences,
                 'present' => $presents,
-                'taux' => $totalPresences > 0 ? round(($presents / $totalPresences) * 100, 2) : 0
+                'taux' => $taux,
+                'bg_class' => $taux >= 80 ? 'bg-green-500' : ($taux >= 60 ? 'bg-yellow-500' : 'bg-red-500'),
+                'text_class' => $taux >= 80 ? 'text-green-600' : ($taux >= 60 ? 'text-yellow-600' : 'text-red-600')
             ];
         }
 
@@ -309,7 +313,12 @@ class StatistiqueController extends Controller
             return 'rgb(239, 68, 68)';
         }, $chartData);
 
-        return view('enseignant.statistiques', compact('stats', 'chartClasses', 'chartData', 'backgroundColors', 'borderColors'));
+        // Calculer les statistiques générales
+        $tauxMoyen = count($stats) > 0 ? round(array_sum(array_column($stats, 'taux')) / count($stats), 2) : 0;
+        $totalPresences = array_sum(array_column($stats, 'total'));
+        $totalPresents = array_sum(array_column($stats, 'present'));
+
+        return view('enseignant.statistiques', compact('stats', 'chartClasses', 'chartData', 'backgroundColors', 'borderColors', 'tauxMoyen', 'totalPresences', 'totalPresents'));
     }
 
     private function statistiquesEtudiant()
